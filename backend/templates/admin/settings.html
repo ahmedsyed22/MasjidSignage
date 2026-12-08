@@ -1,0 +1,129 @@
+{% extends "admin/base.html" %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<h1 class="h3 mb-3">Masjid settings</h1>
+<div class="row g-4">
+  <div class="col-lg-7">
+    <form method="post" class="card"><div class="card-body">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3"><label class="form-label">Masjid name</label><input class="form-control" name="masjid_name" value="{{ settings.masjid_name }}" required maxlength="120"></div>
+      <div class="mb-3"><label class="form-label">Scrolling ticker message</label>
+        <textarea class="form-control" name="ticker_message" rows="2" maxlength="500">{{ settings.ticker_message }}</textarea>
+        <div class="form-text">Scrolls along the bottom of every TV. Separate items with “•”.</div></div>
+      <div class="mb-3"><label class="form-label">Iqamah takeover message</label>
+        <input class="form-control" name="takeover_message" value="{{ settings.takeover_message }}" maxlength="200"></div>
+      <div class="row g-3 mb-3">
+        <div class="col-md-5"><label class="form-label">Welcome card title</label><input class="form-control" name="welcome_title" value="{{ settings.welcome_title }}" maxlength="80"></div>
+        <div class="col-md-7"><label class="form-label">Welcome card text (verse / hadith)</label>
+          <textarea class="form-control" name="welcome_text" rows="2" maxlength="600">{{ settings.welcome_text }}</textarea></div>
+        <div class="col-12 form-text mt-1">Shown in the flyer area when no flyers are active.</div>
+      </div>
+      <div class="mb-3"><label class="form-label">Upcoming Iqamah change alerts look ahead</label>
+        <div class="input-group" style="max-width:14rem"><input class="form-control" type="number" name="iqamah_alert_lookahead_days" min="0" max="30" value="{{ settings.iqamah_alert_lookahead_days }}"><span class="input-group-text">days</span></div></div>
+
+      <hr class="my-4"><h2 class="h6 text-uppercase text-muted">Takeover length per prayer (minutes)</h2>
+      <p class="small text-muted">Blank = use each screen's default duration.</p>
+      <div class="row g-2 mb-3">
+        {% for key in PRAYERS + ['jumuah'] %}
+        <div class="col-4 col-md-2"><label class="form-label small">{{ PRAYER_NAMES[key] }}</label>
+          <input class="form-control form-control-sm" type="number" min="1" max="60" name="takeover_minutes_{{ key }}" value="{{ settings['takeover_minutes_' ~ key] or '' }}"></div>
+        {% endfor %}
+      </div>
+
+      <hr class="my-4"><h2 class="h6 text-uppercase text-muted">Donations</h2>
+      <div class="mb-3"><label class="form-label">Heading above the QR codes</label><input class="form-control" name="donation_label" value="{{ settings.donation_label }}" maxlength="80"></div>
+      <p class="small text-muted mb-0">The QR codes themselves (Apple Pay / Google Pay, Venmo, Cash App, PayPal…) are managed in <a href="#donations">Donation QR codes</a> below.</p>
+      <button class="btn btn-masjid mt-2">Save settings</button>
+    </div></form>
+
+
+    <form method="post" action="{{ url_for('ramadan_save') }}" class="card mt-4" id="ramadan"><div class="card-header">Ramadan</div><div class="card-body">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <p class="small text-muted">During Ramadan the TVs add <b>Suhoor ends (Imsak)</b> and <b>Taraweeh</b> rows, count down to Iftar in the last 90 minutes before Maghrib, show the day number, a 7-day Imsak/Iftar slide, and the Eid prayer times from day 27.</p>
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label">Ramadan mode</label>
+          <select class="form-select" name="ramadan_mode">{% for k, label in ramadan_modes.items() %}<option value="{{ k }}" {{ 'selected' if settings.ramadan_mode == k }}>{{ label }}</option>{% endfor %}</select>
+          <div class="form-text">Automatic switches on and off by itself on the dates below.</div></div>
+        <div class="col-md-3"><label class="form-label">First day of Ramadan</label><input class="form-control" type="date" name="ramadan_start" value="{{ settings.ramadan_start or '' }}"></div>
+        <div class="col-md-3"><label class="form-label">Number of days</label>
+          <select class="form-select" name="ramadan_days"><option value="30" {{ 'selected' if settings.ramadan_days != 29 }}>30</option><option value="29" {{ 'selected' if settings.ramadan_days == 29 }}>29</option></select>
+          <div class="form-text">Eid is the day after.</div></div>
+        <div class="col-md-3"><label class="form-label">Imsak (minutes before Fajr)</label><input class="form-control" type="number" min="0" max="60" name="imsak_minutes" value="{{ settings.imsak_minutes if settings.imsak_minutes is not none else 10 }}"></div>
+        <div class="col-md-3"><label class="form-label">Taraweeh time</label><input class="form-control" name="taraweeh_time" placeholder="8:30 PM" value="{{ settings.taraweeh_time|t12 if settings.taraweeh_time else '' }}"></div>
+        <div class="col-md-6"><label class="form-label">Eid prayer time(s)</label><input class="form-control" name="eid_times" placeholder="8:00 AM, 9:30 AM" value="{% for t in (settings.eid_times or '').split(',') if t.strip() %}{{ t.strip()|t12 }}{{ ', ' if not loop.last }}{% endfor %}">
+          <div class="form-text">Separate several prayers with commas. Leave blank until announced.</div></div>
+        <div class="col-12"><label class="form-label">Special Taraweeh nights (optional)</label>
+          <textarea class="form-control font-monospace" rows="3" name="taraweeh_nights" placeholder="2027-03-05 9:00 PM">{{ settings.taraweeh_nights or '' }}</textarea>
+          <div class="form-text">One per line: date then time. Overrides the Taraweeh time on that night only.</div></div>
+      </div>
+      <button class="btn btn-masjid mt-3">Save Ramadan settings</button>
+    </div></form>
+
+    <div class="card mt-4" id="donations"><div class="card-header">Donation QR codes</div><div class="card-body">
+      <p class="small text-muted">Shown side by side along the bottom of every TV, in this order. Use the link a payment app gives you (or the address its QR code opens).</p>
+      {% for m in donation_methods %}
+      <div class="border rounded p-2 mb-2 {{ 'opacity-50' if not m.active }}">
+        <form method="post" action="{{ url_for('donation_methods_save') }}" class="row g-2 align-items-center">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="method_id" value="{{ m.id }}">
+          <div class="col-3 col-md-2 text-center"><img class="qr-mini" alt="" src="{{ url_for('qr_preview', data=m.url) }}"></div>
+          <div class="col-9 col-md-10">
+            <div class="row g-2">
+              <div class="col-md-4"><input class="form-control form-control-sm" name="label" value="{{ m.label }}" maxlength="40" required></div>
+              <div class="col-md-8"><input class="form-control form-control-sm" name="url" type="url" value="{{ m.url }}" required></div>
+              <div class="col-auto"><div class="input-group input-group-sm"><span class="input-group-text">Order</span><input class="form-control" style="width:4.5rem" type="number" name="sort_order" value="{{ m.sort_order }}"></div></div>
+              <div class="col-auto form-check form-switch ms-2 mt-1"><input class="form-check-input" type="checkbox" role="switch" name="active" value="1" id="dm{{ m.id }}" {{ 'checked' if m.active }}><label class="form-check-label small" for="dm{{ m.id }}">Shown</label></div>
+              <div class="col-auto ms-auto d-flex gap-1">
+                <button class="btn btn-sm btn-outline-secondary" name="action" value="save">Save</button>
+                <button class="btn btn-sm btn-outline-danger" name="action" value="delete" formnovalidate onclick="return confirm('Remove {{ m.label }}?')"><i class="bi bi-trash"></i></button>
+              </div>
+            </div>
+          </div>
+        </form>
+      </div>
+      {% else %}<p class="text-muted small">No donation QR codes yet.</p>{% endfor %}
+      <form method="post" action="{{ url_for('donation_methods_save') }}" class="row g-2 align-items-center border-top pt-3 mt-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="active" value="1">
+        <input type="hidden" name="sort_order" value="{{ (donation_methods|length + 1) * 10 }}">
+        <div class="col-md-3"><input class="form-control form-control-sm" name="label" placeholder="e.g. Zelle" maxlength="40" required></div>
+        <div class="col-md-7"><input class="form-control form-control-sm" name="url" type="url" placeholder="https://…" required></div>
+        <div class="col-md-2"><button class="btn btn-sm btn-masjid w-100" name="action" value="add">Add</button></div>
+      </form>
+      <div class="form-text">The TVs fit up to 4 codes comfortably; more will be smaller.</div>
+    </div></div>
+  </div>
+
+  <div class="col-lg-5">
+    <div class="card mb-4"><div class="card-header">Logo</div><div class="card-body">
+      {% if settings.logo_filename %}
+      <div class="d-flex gap-3 mb-3">
+        <div class="flex-fill text-center border rounded p-2 bg-white"><img class="logo-preview" src="{{ url_for('static', filename='uploads/branding/' ~ settings.logo_filename) }}" alt="Logo"><div class="small text-muted">Admin portal</div></div>
+        <div class="flex-fill text-center rounded p-2 bg-masjid"><img class="logo-preview" src="{{ url_for('static', filename='uploads/branding/' ~ settings.logo_on_dark_filename) }}" alt="Logo on TV"><div class="small text-white-50">On the TVs</div></div>
+      </div>
+      {% else %}<p class="small text-muted">No logo yet. The TVs show the masjid name only.</p>{% endif %}
+      <form method="post" action="{{ url_for('logo_upload') }}" enctype="multipart/form-data" class="d-flex gap-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <input class="form-control form-control-sm" type="file" name="logo" accept="image/png,image/jpeg,image/webp">
+        <button class="btn btn-sm btn-outline-secondary" name="action" value="upload">Upload</button>
+        {% if settings.logo_filename %}<button class="btn btn-sm btn-outline-danger" name="action" value="remove" formnovalidate title="Remove logo"><i class="bi bi-x-lg"></i></button>{% endif %}
+      </form>
+      <div class="form-text">PNG with a transparent background works best. The TVs show a white version of it.</div>
+    </div></div>
+    <div class="card"><div class="card-header">Custom audio (optional)</div><div class="card-body">
+      <p class="small text-muted">The TV app ships with built-in sounds. Upload an MP3 here to replace one on every TV. TVs download it on their next sync and keep it for offline use.</p>
+      {% for kind, a in audio.items() %}{% set label = a.label %}{% set filename = a.filename %}
+      <div class="border rounded p-3 mb-3">
+        <div class="d-flex justify-content-between"><strong>{{ label }}</strong>
+          <span class="small {{ 'text-success' if filename else 'text-muted' }}">{{ 'Custom' if filename else 'Built-in' }}</span></div>
+        {% if filename %}<audio controls preload="none" class="w-100 my-2" src="{{ url_for('static', filename='uploads/audio/' ~ filename) }}"></audio>{% endif %}
+        <form method="post" action="{{ url_for('audio_upload') }}" enctype="multipart/form-data" class="d-flex gap-2 mt-2">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="kind" value="{{ kind }}">
+          <input class="form-control form-control-sm" type="file" name="audio" accept=".mp3,audio/mpeg">
+          <button class="btn btn-sm btn-outline-secondary" name="action" value="upload">Upload</button>
+          {% if filename %}<button class="btn btn-sm btn-outline-danger" name="action" value="remove" formnovalidate title="Use built-in"><i class="bi bi-x-lg"></i></button>{% endif %}
+        </form>
+      </div>
+      {% endfor %}
+    </div></div>
+  </div>
+</div>
+{% endblock %}

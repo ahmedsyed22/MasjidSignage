@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.MasjidAdmin" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:statusBarColor">#FF0A3622</item>
+        <item name="android:navigationBarColor">#FFF4F6F5</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:colorAccent">#FF0F5132</item>
+        <item name="android:colorPrimary">#FF0F5132</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+</resources>

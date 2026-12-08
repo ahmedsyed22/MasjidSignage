@@ -1,0 +1,56 @@
+{% extends "admin/base.html" %}
+{% block title %}Timetable{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+  <h1 class="h3 mb-0">Timetable · {{ first.strftime('%B %Y') }}</h1>
+  <div class="btn-group">
+    <a class="btn btn-outline-secondary" href="{{ url_for('timetable', month=prev_month) }}"><i class="bi bi-chevron-left"></i></a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('timetable') }}">This month</a>
+    <a class="btn btn-outline-secondary" href="{{ url_for('timetable', month=next_month) }}"><i class="bi bi-chevron-right"></i></a>
+  </div>
+</div>
+<p class="small text-muted">Click <i class="bi bi-pencil"></i> to edit a day. Changing an Adhan time locks that day against future imports.
+  An Iqamah value entered here overrides the rules for that day only; leave it blank to use the rules.
+  Rows marked <span class="badge text-bg-warning">edited</span> have manual changes.</p>
+
+<div class="card"><div class="table-responsive">
+<table class="table table-sm align-middle mb-0 text-nowrap timetable">
+  <thead class="table-light"><tr><th>Date</th><th>Hijri</th>
+    {% for k in ['fajr','sunrise','dhuhr','asr','maghrib','isha'] %}<th>{{ PRAYER_NAMES[k] }}</th>{% endfor %}<th></th></tr></thead>
+  <tbody>
+  {% for d in days %}
+    <tr id="d{{ d.date }}" class="{{ 'today-row' if d.date == today.isoformat() }}">
+      <td><strong>{{ d.weekday[:3] }}</strong> {{ d.date[8:] }}
+        {% if d.manual_override or d.overridden %}<span class="badge text-bg-warning">edited</span>{% endif %}</td>
+      <td class="small text-muted">{{ d.hijri }}</td>
+      {% for p in d.prayers %}
+        <td>{{ p.adhan|t12 }}{% if p.iqamah %}<br><span class="small {{ 'text-warning-emphasis fw-bold' if p.key in d.overridden else 'text-success' }}">{{ p.iqamah|t12 }}</span>{% endif %}</td>
+      {% endfor %}
+      <td><button class="btn btn-sm btn-outline-secondary" type="button" data-bs-toggle="collapse" data-bs-target="#e{{ d.date }}"><i class="bi bi-pencil"></i></button></td>
+    </tr>
+    <tr class="collapse" id="e{{ d.date }}"><td colspan="9" class="bg-light">
+      <form method="post" action="{{ url_for('timetable_save', day=d.date) }}" class="row g-2 align-items-end p-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        {% for p in d.prayers %}
+        <div class="col-6 col-md-2">
+          <label class="form-label small mb-0">{{ p.name }} Adhan</label>
+          <input class="form-control form-control-sm" type="time" name="adhan_{{ p.key }}" value="{{ p.adhan }}" required>
+          {% if p.key != 'sunrise' %}
+          <label class="form-label small mb-0 mt-1">Iqamah override</label>
+          <input class="form-control form-control-sm" type="time" name="iqamah_{{ p.key }}" value="{{ p.iqamah if p.key in d.overridden else '' }}" placeholder="rule">
+          {% endif %}
+        </div>
+        {% endfor %}
+        <div class="col-12 d-flex gap-2">
+          <button class="btn btn-sm btn-masjid">Save {{ d.date }}</button>
+          <button class="btn btn-sm btn-outline-danger" name="action" value="reset" formnovalidate>Clear all edits for this day</button>
+        </div>
+      </form>
+    </td></tr>
+  {% else %}
+    <tr><td colspan="9" class="text-center text-muted py-4">No times loaded for this month. <a href="{{ url_for('location') }}">Import from Aladhan</a>.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+{% endblock %}

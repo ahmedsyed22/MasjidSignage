@@ -1,0 +1,109 @@
+{% extends "admin/base.html" %}
+{% block title %}{{ screen.name if screen else 'New screen' }}{% endblock %}
+{% block content %}
+<a href="{{ url_for('dashboard') }}" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> Screens</a>
+<h1 class="h3 mt-2 mb-3">{{ screen.name if screen else 'Add screen' }}
+  {% if screen %}<span class="fs-6 ms-2">{% if screen.online %}<span class="status-dot online"></span>Online{% else %}<span class="status-dot offline"></span>Offline{% endif %}</span>{% endif %}</h1>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <form method="post" class="card"><div class="card-body">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label">Name</label>
+          <input class="form-control" name="name" value="{{ form.name or '' }}" placeholder="Main Prayer Hall" required></div>
+        <div class="col-md-6"><label class="form-label">Screen code</label>
+          <input class="form-control mono text-uppercase" name="screen_code" value="{{ form.screen_code or '' }}" placeholder="HALL-01" pattern="[A-Za-z0-9_\-]+" required>
+          <div class="form-text">Typed on the TV during pairing.</div></div>
+        <div class="col-12"><label class="form-label">Location</label>
+          <input class="form-control" name="location" value="{{ form.location or '' }}" placeholder="Sisters section, upstairs"></div>
+      </div>
+      <hr class="my-4">
+      <h2 class="h6 text-uppercase text-muted">Screen orientation</h2>
+      <div class="row g-3 align-items-center">
+        <div class="col-md-7">
+          <select class="form-select" name="orientation" id="orientation">
+            {% for value, label in orientations.items() %}<option value="{{ value }}" {{ 'selected' if (form.orientation or 'landscape') == value }}>{{ label }}</option>{% endfor %}
+          </select>
+          <div class="form-text">For a TV mounted on its side, pick the direction it was turned when you look at the front of it. If the picture comes out upside down, choose the other portrait option.</div>
+        </div>
+        <div class="col-md-5 text-center">
+          <div class="orient-preview" id="orient-preview"><div class="orient-screen"><span>▲</span>Top</div></div>
+        </div>
+      </div>
+
+      <hr class="my-4">
+      <h2 class="h6 text-uppercase text-muted">Flyers</h2>
+      <div class="form-check form-switch mb-1">
+        <input class="form-check-input" type="checkbox" role="switch" id="sfl" name="show_flyers" value="1" {{ 'checked' if form.show_flyers }}>
+        <label class="form-check-label" for="sfl">Show the flyer slideshow on this TV</label></div>
+      <div class="form-text mb-2">Turn off to give the whole screen to the prayer times (bigger text). Donation QR codes and the ticker stay.</div>
+      <div class="row g-2 align-items-center mb-1">
+        <div class="col-auto"><label class="form-label mb-0" for="tps">Portrait: show the prayer times page for</label></div>
+        <div class="col-auto"><input class="form-control" style="width:6rem" type="number" min="10" max="600" id="tps" name="times_page_seconds" value="{{ form.times_page_seconds or 30 }}"></div>
+        <div class="col-auto">seconds</div></div>
+      <div class="form-text mb-2">On portrait TVs with flyers on, the prayer times and each flyer take turns full screen. Each flyer uses its own slide time. The prayer times stay up in the 10 minutes before every Adhan and Iqamah.</div>
+
+      <hr class="my-4">
+      <h2 class="h6 text-uppercase text-muted">Iqamah takeover</h2>
+      <div class="form-check form-switch mb-2">
+        <input class="form-check-input" type="checkbox" role="switch" id="eit" name="enable_iqamah_takeover" value="1" {{ 'checked' if form.enable_iqamah_takeover }}>
+        <label class="form-check-label" for="eit">Show the full-screen “Silence your phones” overlay at Iqamah</label></div>
+      <div class="col-md-5"><label class="form-label">Default duration (minutes)</label>
+        <input class="form-control" type="number" min="1" max="60" name="takeover_duration_minutes" value="{{ form.takeover_duration_minutes or 10 }}">
+        <div class="form-text">Per-prayer durations in Settings override this.</div></div>
+      <hr class="my-4">
+      <h2 class="h6 text-uppercase text-muted">Audio</h2>
+      <div class="row g-3">
+        <div class="col-md-6"><label class="form-label">At Adhan time</label>
+          <select class="form-select" name="adhan_audio_mode">
+            {% for m in adhan_modes %}<option value="{{ m }}" {{ 'selected' if (form.adhan_audio_mode or 'off') == m }}>{{ {'off':'Off (silent)','chime':'Short chime','full_adhan':'Full Adhan'}[m] }}</option>{% endfor %}
+          </select></div>
+        <div class="col-md-6"><label class="form-label">At Iqamah time</label>
+          <select class="form-select" name="iqamah_audio_mode">
+            {% for m in iqamah_modes %}<option value="{{ m }}" {{ 'selected' if (form.iqamah_audio_mode or 'off') == m }}>{{ {'off':'Off (silent)','chime':'Soft alert tone'}[m] }}</option>{% endfor %}
+          </select></div>
+        <div class="col-md-8"><label class="form-label">Volume: <span id="volv">{{ form.volume_percent }}</span>%</label>
+          <input type="range" class="form-range" min="0" max="100" step="5" name="volume_percent" value="{{ form.volume_percent }}" oninput="document.getElementById('volv').textContent=this.value"></div>
+      </div>
+      <button class="btn btn-masjid mt-3">{{ 'Save' if screen else 'Add screen' }}</button>
+    </div></form>
+  </div>
+
+  {% if screen %}
+  <div class="col-lg-5">
+    <div class="card mb-4"><div class="card-header">Pair this TV</div><div class="card-body">
+      <p class="mb-1 text-muted small">On the TV's first-run screen enter:</p>
+      <dl class="row mb-2">
+        <dt class="col-5">Server URL</dt><dd class="col-7 mono small">{{ request.url_root.rstrip('/') }}</dd>
+        <dt class="col-5">Screen code</dt><dd class="col-7 mono">{{ screen.screen_code }}</dd>
+        <dt class="col-5">Pairing PIN</dt><dd class="col-7 pin">{{ screen.pairing_pin }}</dd>
+      </dl>
+      {% if screen.pair_failures >= 10 %}<div class="alert alert-danger py-2 small">Pairing locked after too many wrong PINs. Generate a new PIN.</div>{% endif %}
+      <div class="small text-muted mb-3">TV status: last seen {{ screen.last_seen|ago }}{% if screen.app_version %}, app v{{ screen.app_version }}, IP {{ screen.ip_address }}{% endif %}</div>
+      <div class="d-flex flex-wrap gap-2">
+        {% for action, label, cls in [('force_refresh','Force refresh','btn-outline-primary'),('regenerate_pin','New PIN','btn-outline-secondary'),('regenerate_key','Un-pair TV (new API key)','btn-outline-warning')] %}
+        <form method="post" action="{{ url_for('screen_action', screen_id=screen.id) }}" class="m-0">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+          <button class="btn btn-sm {{ cls }}" name="action" value="{{ action }}">{{ label }}</button></form>
+        {% endfor %}
+      </div>
+    </div></div>
+    <div class="card border-danger-subtle"><div class="card-body">
+      <form method="post" action="{{ url_for('screen_action', screen_id=screen.id) }}" onsubmit="return confirm('Delete this screen? The TV will stop syncing.')" class="m-0">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn btn-sm btn-outline-danger" name="action" value="delete"><i class="bi bi-trash"></i> Delete screen</button></form>
+    </div></div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  const sel = document.getElementById('orientation'), box = document.getElementById('orient-preview');
+  function update() { box.dataset.o = sel.value; }
+  sel.addEventListener('change', update); update();
+})();
+</script>
+{% endblock %}

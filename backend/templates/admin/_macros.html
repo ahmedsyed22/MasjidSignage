@@ -1,0 +1,11 @@
+{% macro targeting(screens, selected, target_all, uid) %}
+  <label class="form-label">Show on</label>
+  <div class="form-check"><input class="form-check-input" type="radio" name="target" value="all" id="ta{{ uid }}" {{ 'checked' if target_all }} onchange="toggleTargets(this)">
+    <label class="form-check-label" for="ta{{ uid }}">All screens</label></div>
+  <div class="form-check"><input class="form-check-input" type="radio" name="target" value="selected" id="ts{{ uid }}" {{ 'checked' if not target_all }} onchange="toggleTargets(this)">
+    <label class="form-check-label" for="ts{{ uid }}">Selected screens</label></div>
+  <div class="target-list ms-4 {{ 'd-none' if target_all }}">
+    {% for s in screens %}<div class="form-check"><input class="form-check-input" type="checkbox" name="screen_ids" value="{{ s.id }}" id="s{{ s.id }}" {{ 'checked' if s.id in selected }}>
+      <label class="form-check-label" for="s{{ s.id }}">{{ s.name }}</label></div>{% endfor %}
+  </div>
+{% endmacro %}

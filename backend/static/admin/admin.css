@@ -1,0 +1,29 @@
+:root { --masjid: #0f5132; --masjid-dark: #0a3622; }
+body { background: #f4f6f5; }
+.bg-masjid { background: linear-gradient(90deg, var(--masjid-dark), var(--masjid)); }
+.btn-masjid { background: var(--masjid); border-color: var(--masjid); color: #fff; }
+.btn-masjid:hover { background: var(--masjid-dark); color: #fff; }
+.card { border: 0; box-shadow: 0 1px 3px rgba(0,0,0,.08); }
+.card-header { background: #fff; font-weight: 600; }
+.status-dot { display: inline-block; width: .65rem; height: .65rem; border-radius: 50%; margin-right: .35rem; }
+.status-dot.online { background: #198754; box-shadow: 0 0 0 3px rgba(25,135,84,.2); }
+.status-dot.offline { background: #adb5bd; }
+.pin { font-family: ui-monospace, monospace; font-size: 1.35rem; letter-spacing: .2rem; }
+.mono { font-family: ui-monospace, monospace; }
+.today-row { background: #e8f3ee !important; }
+.timetable input[type=time] { min-width: 6.5rem; }
+.flyer-thumb { width: 96px; height: 64px; object-fit: cover; border-radius: .35rem; background: #e9ecef; }
+.text-thumb { width: 96px; height: 64px; border-radius: .35rem; background: var(--masjid); color: #fff;
+  font-size: .7rem; padding: .35rem; overflow: hidden; }
+.qr-preview { width: 180px; height: 180px; image-rendering: pixelated; border: 1px solid #dee2e6; border-radius: .5rem; }
+.login-card { max-width: 380px; margin: 10vh auto; }
+.navbar-logo { height: 34px; width: auto; }
+.login-logo { max-height: 150px; max-width: 100%; }
+.logo-preview { max-height: 110px; max-width: 100%; }
+.orient-preview { height: 120px; display: flex; align-items: center; justify-content: center; }
+.orient-screen { width: 120px; height: 68px; border: 4px solid #333; border-radius: 6px; background: var(--masjid);
+  color: #fff; font-size: .75rem; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  transition: transform .3s; }
+.orient-preview[data-o="portrait_cw"] .orient-screen { transform: rotate(90deg); }
+.orient-preview[data-o="portrait_ccw"] .orient-screen { transform: rotate(-90deg); }
+.qr-mini { width: 72px; height: 72px; image-rendering: pixelated; border: 1px solid #dee2e6; border-radius: .35rem; }

@@ -1,0 +1,109 @@
+{% extends "admin/base.html" %}
+{% block title %}Iqamah &amp; Jumu'ah{% endblock %}
+{% macro rule_text(r) -%}
+  {%- if r.mode == 'fixed' -%}Fixed at {{ r.fixed_time|t12 }}
+  {%- else -%}Adhan + {{ r.offset_minutes }} min{% if r.rounding_minutes %}, rounded to {{ r.rounding_minutes }} min{% endif %}{%- endif -%}
+{%- endmacro %}
+{% macro mode_fields(prefix, r) %}
+  <div class="col-md-3"><select class="form-select form-select-sm" name="mode" onchange="toggleMode(this)">
+    <option value="offset" {{ 'selected' if not r or r.mode == 'offset' }}>Offset after Adhan</option>
+    <option value="fixed" {{ 'selected' if r and r.mode == 'fixed' }}>Fixed time</option></select></div>
+  <div class="col-md-2 mode-offset"><div class="input-group input-group-sm"><span class="input-group-text">+</span>
+    <input class="form-control" type="number" name="offset_minutes" min="0" max="180" value="{{ r.offset_minutes if r and r.offset_minutes is not none else 10 }}"><span class="input-group-text">min</span></div></div>
+  <div class="col-md-2 mode-offset"><select class="form-select form-select-sm" name="rounding_minutes">
+    {% for n in [0,5,10,15] %}<option value="{{ n }}" {{ 'selected' if r and r.rounding_minutes == n }}>{{ 'No rounding' if n == 0 else 'Round to ' ~ n ~ ' min' }}</option>{% endfor %}</select></div>
+  <div class="col-md-2 mode-fixed"><input class="form-control form-control-sm" type="time" name="fixed_time" value="{{ r.fixed_time if r and r.fixed_time else '' }}"></div>
+{% endmacro %}
+
+{% block content %}
+<h1 class="h3 mb-3">Iqamah rules &amp; Jumu'ah</h1>
+
+<div class="card mb-4"><div class="card-header">Standing rules</div><div class="card-body">
+  <p class="small text-muted">Offset: Iqamah follows the Adhan (e.g. Maghrib + 5). Fixed: same clock time every day (e.g. Isha 7:45 PM). If a fixed time is earlier than that day's Adhan, the TV uses Adhan + 5 minutes.</p>
+  {% for p in PRAYERS %}{% set r = base_rules.get(p) %}
+  <form method="post" action="{{ url_for('iqamah_rule_save') }}" class="row g-2 align-items-center rule-row py-2 border-bottom">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="prayer" value="{{ p }}">
+    <div class="col-md-2 fw-semibold">{{ PRAYER_NAMES[p] }}</div>
+    {{ mode_fields(p, r) }}
+    <div class="col-md-1"><button class="btn btn-sm btn-masjid w-100">Save</button></div>
+  </form>
+  {% endfor %}
+</div></div>
+
+<div class="row g-4 mb-4">
+  <div class="col-12">
+    <div class="card h-100"><div class="card-header">Scheduled changes</div><div class="card-body">
+      <p class="small text-muted">Takes effect on the chosen date and stays until a later change. TVs announce it {{ 'ahead of time' }} using the look-ahead in Settings. For a one-day change, edit that day in the <a href="{{ url_for('timetable') }}">Timetable</a>.</p>
+      <form method="post" action="{{ url_for('iqamah_rule_save') }}" class="row g-2 align-items-center rule-row mb-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <div class="col-md-3"><select class="form-select form-select-sm" name="prayer">{% for p in PRAYERS %}<option value="{{ p }}">{{ PRAYER_NAMES[p] }}</option>{% endfor %}</select></div>
+        {{ mode_fields('new', none) }}
+        <div class="col-md-3"><div class="input-group input-group-sm"><span class="input-group-text">From</span>
+          <input class="form-control" type="date" name="effective_from" min="{{ today.isoformat() }}" required></div></div>
+        <div class="col-md-7"><input class="form-control form-control-sm" name="note" placeholder="Note (optional), e.g. Winter schedule"></div>
+        <div class="col-md-2"><button class="btn btn-sm btn-masjid w-100">Schedule</button></div>
+      </form>
+      <table class="table table-sm mb-0">
+        <thead><tr><th>From</th><th>Prayer</th><th>Rule</th><th>Note</th><th></th></tr></thead>
+        <tbody>
+        {% for r in scheduled %}
+          <tr class="{{ 'text-muted' if r.effective_from < today.isoformat() }}"><td>{{ r.effective_from }}</td><td>{{ PRAYER_NAMES[r.prayer] }}</td><td>{{ rule_text(r) }}</td><td class="small">{{ r.note }}</td>
+            <td class="text-end"><form method="post" action="{{ url_for('iqamah_rule_delete', rule_id=r.id) }}" class="m-0" onsubmit="return confirm('Remove this scheduled change?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-sm btn-link text-danger p-0"><i class="bi bi-x-circle"></i></button></form></td></tr>
+        {% else %}<tr><td colspan="5" class="text-muted small">No scheduled changes.</td></tr>{% endfor %}
+        </tbody>
+      </table>
+    </div></div>
+  </div>
+  <div class="col-12">
+    <div class="card h-100"><div class="card-header">Jumu'ah shifts</div><div class="card-body">
+      {% for j in jumuah %}
+      <form method="post" action="{{ url_for('jumuah_save') }}" class="row g-2 align-items-end mb-2">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="shift_id" value="{{ j.id }}">
+        <div class="col-md-5"><label class="form-label small mb-0">Label</label><input class="form-control form-control-sm" name="label" value="{{ j.label }}"></div>
+        <div class="col-md-3"><label class="form-label small mb-0">Khutbah time</label><input class="form-control form-control-sm" type="time" name="khutbah_time" value="{{ j.khutbah_time }}" required></div>
+        <input type="hidden" name="sort_order" value="{{ j.sort_order }}">
+        <div class="col-md-4 d-flex gap-2 align-items-center">
+          <div class="form-check form-switch mt-1"><input class="form-check-input" type="checkbox" role="switch" name="active" value="1" id="ja{{ j.id }}" {{ 'checked' if j.active }}><label class="form-check-label small" for="ja{{ j.id }}">{{ 'Shown on TVs' if j.active else 'Hidden' }}</label></div>
+          <button class="btn btn-sm btn-outline-secondary" title="Save"><i class="bi bi-check-lg"></i></button>
+        </div>
+      </form>
+      <form method="post" action="{{ url_for('jumuah_delete', shift_id=j.id) }}" class="mb-3" onsubmit="return confirm('Delete {{ j.label }}?')">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><button class="btn btn-link btn-sm text-danger p-0">Delete {{ j.label }}</button></form>
+      {% endfor %}
+      <form method="post" action="{{ url_for('jumuah_save') }}" class="row g-2 align-items-end border-top pt-3">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="active" value="1">
+        <input type="hidden" name="sort_order" value="{{ jumuah|length + 1 }}">
+        <div class="col-md-5"><input class="form-control form-control-sm" name="label" placeholder="Jumu'ah {{ jumuah|length + 1 }}"></div>
+        <div class="col-md-5"><input class="form-control form-control-sm" type="time" name="khutbah_time" required title="Khutbah time"></div>
+        <div class="col-md-2"><button class="btn btn-sm btn-masjid w-100">Add</button></div>
+      </form>
+    </div></div>
+  </div>
+</div>
+
+<div class="card"><div class="card-header">Next 14 days (what the TVs will show)</div>
+  <div class="table-responsive"><table class="table table-sm mb-0 text-nowrap">
+    <thead class="table-light"><tr><th>Date</th>{% for p in PRAYERS %}<th>{{ PRAYER_NAMES[p] }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for d in preview %}
+      <tr class="{{ 'today-row' if d.date == today.isoformat() }}"><td>{{ d.weekday[:3] }} {{ d.date[5:] }}</td>
+      {% for p in d.prayers if p.key != 'sunrise' %}
+        <td>{% if p.key == 'dhuhr' and d.dhuhr_replaced_by_jumuah %}<span class="badge text-bg-success">Jumu'ah {{ d.jumuah|map(attribute='khutbah')|map('t12')|join(' / ') }}</span>
+          {% else %}<span class="text-muted small">{{ p.adhan|t12 }}</span> → <strong>{{ p.iqamah|t12 }}</strong>{% endif %}</td>
+      {% endfor %}</tr>
+    {% else %}<tr><td colspan="6" class="text-muted">No prayer times loaded. Import them under Location &amp; Sync.</td></tr>{% endfor %}
+    </tbody></table></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function toggleMode(sel){
+  const row = sel.closest('.rule-row'); const fixed = sel.value === 'fixed';
+  row.querySelectorAll('.mode-offset').forEach(e => e.classList.toggle('d-none', fixed));
+  row.querySelectorAll('.mode-fixed').forEach(e => { e.classList.toggle('d-none', !fixed);
+    e.querySelector('input').required = fixed; });
+}
+document.querySelectorAll('select[name=mode]').forEach(toggleMode);
+</script>
+{% endblock %}

@@ -1,0 +1,11 @@
+masjid.db
+masjid.db-journal
+secret_key.txt
+__pycache__/
+.pytest_cache/
+static/uploads/flyers/*
+static/uploads/audio/*
+!static/uploads/flyers/.gitkeep
+!static/uploads/audio/.gitkeep
+static/uploads/branding/*
+!static/uploads/branding/.gitkeep

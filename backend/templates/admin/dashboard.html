@@ -1,0 +1,86 @@
+{% extends "admin/base.html" %}
+{% block title %}Screens{% endblock %}
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3 mb-0">Screens</h1>
+  <div class="d-flex gap-2">
+    <form method="post" action="{{ url_for('screens_refresh_all') }}" class="m-0">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <button class="btn btn-outline-primary"><i class="bi bi-arrow-clockwise"></i> Refresh all screens</button>
+    </form>
+    <a class="btn btn-masjid" href="{{ url_for('screen_new') }}"><i class="bi bi-plus-lg"></i> Add screen</a>
+  </div>
+</div>
+
+{% if days_loaded < 7 %}
+<div class="alert alert-warning"><i class="bi bi-exclamation-triangle me-1"></i>
+  Only {{ days_loaded }} upcoming day(s) of prayer times are loaded.
+  <a href="{{ url_for('location') }}" class="alert-link">Import from Aladhan</a> so the TVs have a schedule.</div>
+{% endif %}
+
+<div class="card mb-4">
+  <div class="table-responsive">
+  <table class="table align-middle mb-0">
+    <thead class="table-light"><tr>
+      <th>Status</th><th>Screen</th><th>Code</th><th>Layout</th><th>Last seen</th><th>Takeover</th><th>Adhan audio</th><th>Iqamah audio</th><th>Vol.</th><th></th>
+    </tr></thead>
+    <tbody>
+    {% for s in screens %}
+      <tr>
+        <td class="text-nowrap">{% if s.online %}<span class="status-dot online"></span>Online{% else %}<span class="status-dot offline"></span>Offline{% endif %}
+          {% if s.force_refresh %}<span class="badge text-bg-info ms-1">refresh queued</span>{% endif %}</td>
+        <td><div class="fw-semibold">{{ s.name }}</div><div class="small text-muted">{{ s.location }}</div></td>
+        <td class="mono">{{ s.screen_code }}</td>
+        <td class="small text-nowrap">{{ 'Portrait' if s.orientation and s.orientation.startswith('portrait') else 'Landscape' }}
+          <form method="post" action="{{ url_for('screen_toggle_flyers', screen_id=s.id) }}" class="mt-1">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <button class="btn btn-sm {{ 'btn-outline-success' if s.show_flyers else 'btn-warning' }}" title="Switch the flyer slideshow on or off for this TV">
+              {{ 'Flyers on' if s.show_flyers else 'Times only' }}</button></form></td>
+        <td class="small">{{ s.last_seen|ago }}{% if s.app_version %}<div class="text-muted">v{{ s.app_version }} · {{ s.ip_address }}</div>{% if s.update_note %}<span class="badge {{ s.update_note[1] }}" title="{{ 'Run install-on-tv.bat once; after that the TV updates itself' if 'manual' in s.update_note[0] else 'The TV installs the new version by itself between 1 and 3 AM' }}">{{ s.update_note[0] }}</span>{% endif %}{% endif %}</td>
+        <td>{% if s.enable_iqamah_takeover %}<span class="badge text-bg-success">{{ s.takeover_duration_minutes }} min</span>{% else %}<span class="badge text-bg-secondary">Off</span>{% endif %}</td>
+        <td>{{ {'off':'Off','chime':'Chime','full_adhan':'Full Adhan'}[s.adhan_audio_mode] }}</td>
+        <td>{{ {'off':'Off','chime':'Chime'}[s.iqamah_audio_mode] }}</td>
+        <td>{{ s.volume_percent }}%</td>
+        <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('screen_edit', screen_id=s.id) }}">Manage</a></td>
+      </tr>
+    {% else %}
+      <tr><td colspan="10" class="text-center text-muted py-4">No screens yet. Add one for each TV.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header">Today · {{ today.strftime('%A, %B %-d') }}{% if today_day and today_day.hijri %} · {{ today_day.hijri }}{% endif %}</div>
+      {% if today_day %}
+      <table class="table mb-0">
+        <thead class="table-light"><tr><th>Prayer</th><th>Adhan</th><th>Iqamah</th></tr></thead>
+        <tbody>
+        {% for p in today_day.prayers %}
+          {% if not (p.key == 'dhuhr' and today_day.dhuhr_replaced_by_jumuah) %}
+          <tr><td>{{ p.name }}</td><td>{{ p.adhan|t12 }}</td><td>{{ p.iqamah|t12 }}</td></tr>
+          {% endif %}
+        {% endfor %}
+        {% for j in today_day.jumuah %}
+          <tr class="table-success"><td>{{ j.label }}</td><td>Khutbah {{ j.khutbah|t12 }}</td><td></td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <div class="card-body text-muted">No times loaded for today.</div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-5">
+    <div class="card h-100"><div class="card-header">Aladhan import</div><div class="card-body">
+      <p class="mb-1"><span class="text-muted">Last run:</span> {{ aladhan.last_sync_at|ago }}</p>
+      <p class="small {{ 'text-danger' if aladhan.last_sync_status and aladhan.last_sync_status.startswith('FAILED') else 'text-muted' }}">{{ aladhan.last_sync_status or 'Never imported.' }}</p>
+      <p class="mb-0"><span class="text-muted">Upcoming days loaded:</span> {{ days_loaded }}</p>
+      <a href="{{ url_for('location') }}" class="btn btn-sm btn-outline-secondary mt-3">Location &amp; import</a>
+    </div></div>
+  </div>
+</div>
+{% endblock %}

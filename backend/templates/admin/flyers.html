@@ -1,0 +1,73 @@
+{% extends "admin/base.html" %}
+{% block title %}Flyers{% endblock %}
+{% from "admin/_macros.html" import targeting %}
+{% block content %}
+<h1 class="h3 mb-3">Flyers &amp; announcements</h1>
+<div class="row g-4">
+  <div class="col-lg-4">
+    <form method="post" enctype="multipart/form-data" class="card"><div class="card-header">Add</div><div class="card-body">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="btn-group w-100 mb-3" role="group">
+        <input type="radio" class="btn-check" name="kind" value="image" id="k-img" checked onchange="toggleKind()"><label class="btn btn-outline-success" for="k-img"><i class="bi bi-image"></i> Image flyer</label>
+        <input type="radio" class="btn-check" name="kind" value="text" id="k-txt" onchange="toggleKind()"><label class="btn btn-outline-success" for="k-txt"><i class="bi bi-card-text"></i> Text</label>
+      </div>
+      <div class="mb-3"><label class="form-label">Title</label><input class="form-control" name="title" required maxlength="200"></div>
+      <div class="mb-3 kind-image"><label class="form-label">Image (JPG, PNG or WebP)</label>
+        <input class="form-control" type="file" name="image" accept="image/jpeg,image/png,image/webp">
+        <div class="form-text">Portrait or landscape both work. Large images are resized to 1920px.</div></div>
+      <div class="mb-3 kind-text d-none"><label class="form-label">Announcement text</label><textarea class="form-control" name="text_body" rows="4" maxlength="1000"></textarea></div>
+      <div class="row g-2 mb-3">
+        <div class="col-6"><label class="form-label">Start date</label><input class="form-control" type="date" name="start_date"></div>
+        <div class="col-6"><label class="form-label">End date</label><input class="form-control" type="date" name="end_date"></div>
+        <div class="col-12 form-text mt-0">Leave blank to show indefinitely. Expired flyers hide automatically.</div>
+        <div class="col-6"><label class="form-label">Seconds on screen</label><input class="form-control" type="number" name="slide_seconds" value="10" min="3" max="120"></div>
+        <div class="col-6"><label class="form-label">Order</label><input class="form-control" type="number" name="sort_order" value="0"></div>
+      </div>
+      <div class="mb-3">{{ targeting(screens, [], true, 'new') }}</div>
+      <div class="mb-3"><input type="hidden" name="where_shown" value="1"><label class="form-label d-block">Where it shows</label>
+        <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="show_slide" value="1" id="ss-new" checked><label class="form-check-label" for="ss-new">As a slide</label></div>
+        <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="show_ticker" value="1" id="st-new"><label class="form-check-label" for="st-new">In the ticker</label></div>
+        <div class="form-text">Ticker shows “Title: text” after the ticker message. Use it for short notices (parking, closures).</div></div>
+      <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" name="active" value="1" id="act" checked><label class="form-check-label" for="act">Active</label></div>
+      <button class="btn btn-masjid w-100">Add</button>
+    </div></form>
+  </div>
+  <div class="col-lg-8">
+    <div class="card"><div class="table-responsive"><table class="table align-middle mb-0">
+      <thead class="table-light"><tr><th></th><th>Title</th><th>Dates</th><th>Screens</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for f in flyers %}
+        <tr class="{{ 'opacity-50' if not f.active or f.expired }}">
+          <td>{% if f.kind == 'image' %}<img class="flyer-thumb" src="{{ url_for('static', filename='uploads/flyers/' ~ f.image_filename) }}" alt="">
+              {% else %}<div class="text-thumb">{{ f.text_body }}</div>{% endif %}</td>
+          <td><div class="fw-semibold">{{ f.title }}</div><div class="small text-muted">{{ f.slide_seconds }}s · order {{ f.sort_order }}{% if f.show_slide is not none and not f.show_slide %} · ticker only{% elif f.show_ticker %} · slide + ticker{% endif %}</div></td>
+          <td class="small text-nowrap">{{ f.start_date or 'now' }} → {{ f.end_date or 'no end' }}</td>
+          <td class="small">{{ 'All' if f.target_all else (f.targets|join(', ') or 'None selected') }}</td>
+          <td>{% if f.expired %}<span class="badge text-bg-secondary">Expired</span>
+              {% elif not f.active %}<span class="badge text-bg-secondary">Paused</span>
+              {% elif f.upcoming %}<span class="badge text-bg-info">Scheduled</span>
+              {% else %}<span class="badge text-bg-success">Showing</span>{% endif %}</td>
+          <td class="text-end text-nowrap">
+            <a class="btn btn-sm btn-outline-secondary" href="{{ url_for('flyer_edit', flyer_id=f.id) }}"><i class="bi bi-pencil"></i></a>
+            <form method="post" action="{{ url_for('flyer_action', flyer_id=f.id) }}" class="d-inline">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-secondary" name="action" value="toggle" title="{{ 'Pause' if f.active else 'Resume' }}"><i class="bi {{ 'bi-pause' if f.active else 'bi-play' }}"></i></button>
+            </form>
+            <form method="post" action="{{ url_for('flyer_action', flyer_id=f.id) }}" class="d-inline" onsubmit="return confirm('Delete “{{ f.title }}”?')">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button class="btn btn-sm btn-outline-danger" name="action" value="delete"><i class="bi bi-trash"></i></button>
+            </form></td>
+        </tr>
+      {% else %}<tr><td colspan="6" class="text-center text-muted py-4">No flyers yet.</td></tr>{% endfor %}
+      </tbody></table></div></div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function toggleKind(){ const img = document.getElementById('k-img').checked;
+  document.querySelectorAll('.kind-image').forEach(e=>e.classList.toggle('d-none', !img));
+  document.querySelectorAll('.kind-text').forEach(e=>e.classList.toggle('d-none', img)); }
+function toggleTargets(r){ r.closest('form').querySelector('.target-list').classList.toggle('d-none', r.value === 'all'); }
+</script>
+{% endblock %}

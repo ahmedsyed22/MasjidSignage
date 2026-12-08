@@ -1,0 +1,45 @@
+{% extends "admin/base.html" %}
+{% block title %}Edit {{ flyer.title }}{% endblock %}
+{% from "admin/_macros.html" import targeting %}
+{% block content %}
+<a href="{{ url_for('flyers') }}" class="small text-decoration-none"><i class="bi bi-arrow-left"></i> Flyers</a>
+<h1 class="h3 mt-2 mb-3">Edit {{ 'flyer' if flyer.kind == 'image' else 'announcement' }}</h1>
+<div class="row g-4">
+  <div class="col-lg-7">
+    <form method="post" enctype="multipart/form-data" class="card"><div class="card-body">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3"><label class="form-label">Title</label><input class="form-control" name="title" value="{{ flyer.title }}" required maxlength="200"></div>
+      {% if flyer.kind == 'image' %}
+      <div class="mb-3"><label class="form-label">Replace image (optional)</label>
+        <input class="form-control" type="file" name="image" accept="image/jpeg,image/png,image/webp"></div>
+      {% else %}
+      <div class="mb-3"><label class="form-label">Announcement text</label>
+        <textarea class="form-control" name="text_body" rows="4" maxlength="1000" required>{{ flyer.text_body }}</textarea></div>
+      {% endif %}
+      <div class="row g-2 mb-3">
+        <div class="col-md-3"><label class="form-label">Start date</label><input class="form-control" type="date" name="start_date" value="{{ flyer.start_date or '' }}"></div>
+        <div class="col-md-3"><label class="form-label">End date</label><input class="form-control" type="date" name="end_date" value="{{ flyer.end_date or '' }}"></div>
+        <div class="col-md-3"><label class="form-label">Seconds</label><input class="form-control" type="number" name="slide_seconds" value="{{ flyer.slide_seconds }}" min="3" max="120"></div>
+        <div class="col-md-3"><label class="form-label">Order</label><input class="form-control" type="number" name="sort_order" value="{{ flyer.sort_order }}"></div>
+      </div>
+      <div class="mb-3">{{ targeting(screens, selected, flyer.target_all, 'edit') }}</div>
+      <div class="mb-3"><input type="hidden" name="where_shown" value="1"><label class="form-label d-block">Where it shows</label>
+        <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="show_slide" value="1" id="ss-e" {{ 'checked' if flyer.show_slide }}><label class="form-check-label" for="ss-e">As a slide</label></div>
+        <div class="form-check form-check-inline"><input class="form-check-input" type="checkbox" name="show_ticker" value="1" id="st-e" {{ 'checked' if flyer.show_ticker }}><label class="form-check-label" for="st-e">In the ticker</label></div>
+        <div class="form-text">Ticker shows “Title: text” after the ticker message. Use it for short notices (parking, closures).</div></div>
+      <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" name="active" value="1" id="act" {{ 'checked' if flyer.active }}><label class="form-check-label" for="act">Active</label></div>
+      <button class="btn btn-masjid">Save</button>
+    </div></form>
+  </div>
+  <div class="col-lg-5">
+    {% if flyer.kind == 'image' %}
+    <img class="img-fluid rounded shadow-sm" src="{{ url_for('static', filename='uploads/flyers/' ~ flyer.image_filename) }}" alt="{{ flyer.title }}">
+    {% else %}
+    <div class="p-4 rounded text-white" style="background:#0f5132"><div class="h5">{{ flyer.title }}</div><div>{{ flyer.text_body }}</div></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>function toggleTargets(r){ r.closest('form').querySelector('.target-list').classList.toggle('d-none', r.value === 'all'); }</script>
+{% endblock %}

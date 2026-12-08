@@ -1,0 +1,19 @@
+{% extends "admin/base.html" %}
+{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="card login-card">
+  <div class="card-body p-4">
+    {% if logo %}<img src="{{ url_for('static', filename='uploads/branding/' ~ logo) }}" alt="{{ masjid_name }}" class="login-logo d-block mx-auto mb-3">{% endif %}
+    <h1 class="h4 mb-1 {{ 'text-center' if logo }}">{% if not logo %}<i class="bi bi-moon-stars text-success me-2"></i>{% endif %}{{ masjid_name }}</h1>
+    <p class="text-muted small mb-4 {{ 'text-center' if logo }}">Admin · prayer times, screens and flyers</p>
+    <form method="post">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <div class="mb-3"><label class="form-label">Username</label>
+        <input class="form-control" name="username" autocomplete="username" required autofocus></div>
+      <div class="mb-3"><label class="form-label">Password</label>
+        <input class="form-control" type="password" name="password" autocomplete="current-password" required></div>
+      <button class="btn btn-masjid w-100">Sign in</button>
+    </form>
+  </div>
+</div>
+{% endblock %}
