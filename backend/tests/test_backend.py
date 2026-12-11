@@ -716,31 +716,100 @@ def test_announcement_ticker_and_slide_flags(client):
     assert p["masjid"]["ticker_message"].endswith("Parking: Use the back lot this Friday")
 
 
-def test_screen_switches_and_iqamah_countdown(client):
+def test_screen_show_donations_and_announcements(client, tmp_path):
     c, conn = client
     token = login(c)
     s = models.get_screen_by_code(conn, "HALL-01")
     key = s["api_key"]
     sync = lambda: c.get("/api/v1/tv/HALL-01/sync", headers={"X-API-Key": key}).get_json()
-    p = sync()
-    assert p["screen"]["show_donations"] is True and p["screen"]["show_announcements"] is True
-    assert p["masjid"]["iqamah_countdown_minutes"] == 5
-    assert p["masjid"]["iqamah_countdown_message"].startswith("Please silence")
+    # both default on, so nothing changes until the admin flips them
+    assert sync()["screen"]["show_donations"] is True and sync()["screen"]["show_announcements"] is True
+    html = c.get(f"/admin/screens/{s['id']}").get_data(as_text=True)
+    assert 'name="show_donations"' in html and 'name="show_announcements"' in html
+    assert "What this TV shows" in html
+    dash = c.get("/admin").get_data(as_text=True)
+    assert "No QR codes" not in dash and "No ticker" not in dash
     form = {k: s[k] for k in ("name", "location", "screen_code", "adhan_audio_mode", "iqamah_audio_mode",
-                              "volume_percent", "orientation", "takeover_duration_minutes")}
-    form.update({"csrf_token": token, "times_page_seconds": "30"})  # all three switches off
+                              "volume_percent", "orientation", "takeover_duration_minutes", "times_page_seconds")}
+    form.update({"csrf_token": token, "show_flyers": "1", "show_announcements": "1"})
     assert c.post(f"/admin/screens/{s['id']}", data=form).status_code == 302
     p = sync()
-    assert p["screen"]["show_donations"] is False and p["screen"]["show_announcements"] is False
-    assert p["screen"]["show_flyers"] is False
-    page = c.get("/admin").get_data(as_text=True)
-    assert "No QR codes" in page and "No ticker" in page
-    r = c.post("/admin/settings/iqamah-countdown", data={"csrf_token": token, "iqamah_countdown_minutes": "10",
-                                                         "iqamah_countdown_message": "Rows forming now"})
-    assert r.status_code == 302
+    assert p["screen"]["show_donations"] is False and p["screen"]["show_announcements"] is True
+    assert p["donation_methods"] is not None  # data still sent; the TV hides the row
+    del form["show_announcements"]
+    form["show_donations"] = "1"
+    c.post(f"/admin/screens/{s['id']}", data=form)
     p = sync()
-    assert p["masjid"]["iqamah_countdown_minutes"] == 10 and p["masjid"]["iqamah_countdown_message"] == "Rows forming now"
-    c.post("/admin/settings/iqamah-countdown", data={"csrf_token": token, "iqamah_countdown_minutes": "99",
-                                                     "iqamah_countdown_message": ""})
+    assert p["screen"]["show_donations"] is True and p["screen"]["show_announcements"] is False
+    dash = c.get("/admin").get_data(as_text=True)
+    assert "No ticker" in dash and "No QR codes" not in dash
+    # the other TV is untouched
+    lobby_key = models.get_screen_by_code(conn, "LOBBY-01")["api_key"]
+    lp = c.get("/api/v1/tv/LOBBY-01/sync", headers={"X-API-Key": lobby_key}).get_json()
+    assert lp["screen"]["show_donations"] is True and lp["screen"]["show_announcements"] is True
+    # a new screen starts with both on
+    new = {"csrf_token": token, "name": "Sisters", "location": "", "screen_code": "SIS-01",
+           "adhan_audio_mode": "off", "iqamah_audio_mode": "off", "orientation": "landscape"}
+    assert 'name="show_donations" value="1" checked' in c.get("/admin/screens/new").get_data(as_text=True)
+    new.update({"show_donations": "1", "show_announcements": "1"})
+    c.post("/admin/screens/new", data=new)
+    row = models.get_screen_by_code(conn, "SIS-01")
+    assert row["show_donations"] == 1 and row["show_announcements"] == 1
+    # an old database gets both columns switched on
+    import sqlite3
+    path = str(tmp_path / "old15.db")
+    old = sqlite3.connect(path)
+    old.executescript(models.SCHEMA.replace("  show_donations INTEGER NOT NULL DEFAULT 1,\n", "")
+                      .replace("  show_announcements INTEGER NOT NULL DEFAULT 1,\n", ""))
+    old.execute("INSERT INTO screens (name, screen_code, api_key, pairing_pin, created_at) VALUES ('A','A1','k','123456','x')")
+    old.commit()
+    old.close()
+    mconn = models.get_connection(path)
+    models.migrate(mconn)
+    assert tuple(mconn.execute("SELECT show_donations, show_announcements FROM screens").fetchone()) == (1, 1)
+
+
+def test_iqamah_countdown_settings(client, tmp_path):
+    c, conn = client
+    token = login(c)
+    key = models.get_screen_by_code(conn, "HALL-01")["api_key"]
+    sync = lambda: c.get("/api/v1/tv/HALL-01/sync", headers={"X-API-Key": key}).get_json()
+    m = sync()["masjid"]
+    assert m["iqamah_countdown_minutes"] == 5
+    assert m["iqamah_countdown_message"] == "Please silence your phones and straighten the rows"
+    html = c.get("/admin/settings").get_data(as_text=True)
+    assert "Iqamah countdown" in html and 'name="iqamah_countdown_minutes"' in html
+    url = "/admin/settings/iqamah-countdown"
+    assert c.post(url, data={"csrf_token": token, "iqamah_countdown_minutes": "8",
+                             "iqamah_countdown_message": "  Rows straight  " + "x" * 200}).status_code == 302
+    m = sync()["masjid"]
+    assert m["iqamah_countdown_minutes"] == 8
+    assert m["iqamah_countdown_message"].startswith("Rows straight  x")
+    assert len(m["iqamah_countdown_message"]) == 120
+    c.post(url, data={"csrf_token": token, "iqamah_countdown_minutes": "0", "iqamah_countdown_message": ""})
+    m = sync()["masjid"]
+    assert m["iqamah_countdown_minutes"] == 0 and m["iqamah_countdown_message"] == ""
+    c.post(url, data={"csrf_token": token, "iqamah_countdown_minutes": "999", "iqamah_countdown_message": "Hi"})
     assert sync()["masjid"]["iqamah_countdown_minutes"] == 30
-    assert 'name="iqamah_countdown_minutes"' in c.get("/admin/settings").get_data(as_text=True)
+    # saving the main settings form leaves the countdown alone
+    s = models.get_settings(conn)
+    c.post("/admin/settings", data={"csrf_token": token, "masjid_name": s["masjid_name"],
+                                    "ticker_message": s["ticker_message"], "takeover_message": s["takeover_message"],
+                                    "donation_label": s["donation_label"]})
+    assert sync()["masjid"]["iqamah_countdown_minutes"] == 30
+    # an old database gets the defaults
+    import sqlite3
+    path = str(tmp_path / "old15s.db")
+    old = sqlite3.connect(path)
+    old.executescript(models.SCHEMA
+                      .replace("  iqamah_countdown_minutes INTEGER NOT NULL DEFAULT 5,\n", "")
+                      .replace("  iqamah_countdown_message TEXT NOT NULL DEFAULT "
+                               "'Please silence your phones and straighten the rows',\n", ""))
+    old.execute("INSERT INTO settings (id, masjid_name, updated_at) VALUES (1, 'M', 'x')")
+    old.commit()
+    old.close()
+    mconn = models.get_connection(path)
+    models.migrate(mconn)
+    row = models.get_settings(mconn)
+    assert row["iqamah_countdown_minutes"] == 5
+    assert row["iqamah_countdown_message"] == "Please silence your phones and straighten the rows"

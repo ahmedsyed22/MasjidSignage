@@ -288,7 +288,7 @@ def create_screen(conn, name, location, screen_code, **opts):
         """INSERT INTO screens (name, location, screen_code, api_key, pairing_pin,
                enable_iqamah_takeover, takeover_duration_minutes, adhan_audio_mode,
                iqamah_audio_mode, volume_percent, orientation, show_flyers, times_page_seconds,
-            show_donations, show_announcements, created_at)
+               show_donations, show_announcements, created_at)
            VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             name,

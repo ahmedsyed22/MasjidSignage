@@ -205,7 +205,7 @@ private fun TimesOnlyLayout(
                 clock24h,
                 online,
                 muted,
-                tableTextScale = if (full) 1.9f else 1.45f,
+                tableTextScale = if (full) 1.8f else 1.45f,
                 portrait = true,
                 announcement = announcement,
             )
@@ -639,9 +639,10 @@ private fun PrayerTable(
     textScale: Float = 1f,
 ) {
     val rowSize = (21 * textScale).sp
-    // Large tables give the time columns more room than the names.
-    val nameWeight = if (textScale >= 1.6f) 0.8f else 1.2f
-    val timeWeight = if (textScale >= 1.6f) 1.05f else 1f
+    // Large tables: about equal columns, so "Maghrib" and "Sunrise" are not clipped at 1.8x
+    // (portrait 446 dp row: name ~154 dp for a ~140 dp word, times ~146 dp for ~135 dp).
+    val nameWeight = if (textScale >= 1.6f) 1.05f else 1.2f
+    val timeWeight = 1f
     Column(
         modifier
             .fillMaxWidth()
