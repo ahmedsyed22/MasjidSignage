@@ -16,11 +16,11 @@ Repo: https://github.com/ahmedsyed22/MasjidSignage (public — never commit secr
 
 ## Status (2026-12-11)
 
-- **Live backend** on PythonAnywhere matches `main` as of 2026-12-11, including TV offline alerts (35 tests pass).
+- **Live backend** on PythonAnywhere matches commit `9260242` (compared file by file on 2026-12-11). `main` is ahead: the TV offline alerts are **not live**.
 - **TV app 1.5.1** (versionCode 7) is published; both TVs (`HALL-01` landscape, `LOBBY-01` portrait) self-update overnight. 1.4.0 → TVs updated themselves successfully (self-update confirmed working).
 - 1.5.x features: countdown bar counts to the next **Iqamah** (Jumu'ah khutbah on Fridays); big gold countdown N minutes before Iqamah (Settings → Iqamah countdown, default 5, 0 = off, editable message); per-TV switches "Donation QR codes" and "Announcements & ticker" (off also hides the regular ticker message); with both off the portrait table fills the screen (1.8× text, small AM/PM).
 - Earlier features: Ramadan mode (Settings → Ramadan: start date, 29/30 days, Imsak minutes, Taraweeh time + special nights, Eid times; Iftar/Taraweeh/Imsak countdowns, 7-day timetable slide, Eid slide), announcements = text flyers with "Where it shows" (slide / ticker), Flyers on / Times only per TV, portrait full-screen rotation with editable prayer-times page seconds, donation QR codes (Apple Pay/G Pay, Venmo, Cash App, PayPal), website widget.
-- TV offline email alerts are deployed (Settings → TV offline alerts; `check_offline_tvs.py` + `utils/offline_alert.py`); deployed 2026-12-11, email delivery **not confirmed yet**. The TV boxes stay on overnight, so no quiet hours.
+- TV offline email alerts are built and tested but **not deployed** (Settings → TV offline alerts; `check_offline_tvs.py` + `utils/offline_alert.py`). After deploying: check the scheduled task, Ahmed enters the mailbox app password, send a test email. The TV boxes stay on overnight, so no quiet hours.
 - Ideas discussed but not built: admin roles (Owner / Editor / Flyers-only), Hijri ±1 day adjustment, congregation phone web app.
 
 ## Working agreement with Ahmed
@@ -58,22 +58,29 @@ Repo: https://github.com/ahmedsyed22/MasjidSignage (public — never commit secr
 
 - Admin `https://ahmedsyed22.pythonanywhere.com/masjid/admin`; feed `/masjid/api/v1/public/prayer-times?days=N`; widget `/masjid/static/widget.js`; TV server URL **must include `/masjid`**.
 - Runs inside Ahmed's **PriceBot** (Django) web app: `/var/www/ahmedsyed22_pythonanywhere_com_wsgi.py` mounts the Flask app at `/masjid` with `DispatcherMiddleware` (not in this repo). Never break PriceBot.
-- Server code `~/masjid-signage/backend` (uploaded, not a git checkout); virtualenv `~/.virtualenvs/pricebot`; static mapping `/masjid/static/` → `~/masjid-signage/backend/static`.
+- Server code `~/masjid-signage/backend` (uploaded files until the first git deploy, see below); virtualenv `~/.virtualenvs/pricebot`; static mapping `/masjid/static/` → `~/masjid-signage/backend/static`.
 - Scheduled task daily 07:12 UTC: `cron_sync.py` — imports Aladhan times on the 1st of the month or when fewer than 35 days are loaded (so "last run N days ago" is normal).
-- Scheduled tasks hourly at minutes 10 and 40: `check_offline_tvs.py` (TV offline emails).
+- Scheduled tasks hourly at minutes 10 and 40: `check_offline_tvs.py` (TV offline emails). Not verified; the script is not on the server until the alerts are deployed.
 - Server-only files: `masjid.db`, `secret_key.txt`, `smtp.json` (mailbox app password for alerts; Ahmed enters it in Settings), `static/uploads/*`, `static/tv.apk`, `static/admin.apk`, `static/tv-version.json`. Backups of previous APKs and databases are in the home folder.
 
 ### Deploy backend
 
-1. Zip `backend/` (with the `backend/` prefix), excluding `masjid.db`, `secret_key.txt`, `smtp.json`, `static/uploads`, APKs, tests, caches, `tv-version.json`.
-2. Upload via the PythonAnywhere Files page (about 3.8 MB and one file per upload).
-3. In a PythonAnywhere Bash console: back up `masjid.db`, `unzip -o` into `~/masjid-signage`, run `models.migrate(models.get_connection())`, print a summary.
-4. Reload the web app through the PythonAnywhere API (touching the WSGI file is not enough): `POST https://www.pythonanywhere.com/api/v0/user/ahmedsyed22/webapps/ahmedsyed22.pythonanywhere.com/reload/` with header `Authorization: Token <token>`; expect HTTP 200.
-   - The token is in the Windows user environment variable `PYTHONANYWHERE_API_TOKEN`. If the session doesn't see it, read it with `[Environment]::GetEnvironmentVariable('PYTHONANYWHERE_API_TOKEN','User')`. **Never print, log or commit it.**
-   - Ahmed has approved reloads as part of a deploy. Fallback: he presses **Reload** on the Web tab.
-5. Verify: curl a TV sync payload with a screen's API key; load the dashboard; check PriceBot is up too (the reload restarts both).
+**Not switched over yet:** the server folder is still uploaded files. The first git deploy needs Ahmed's go-ahead; he pastes this into a PythonAnywhere Bash console (later deploys: only the second command):
 
-Possible improvement (ask Ahmed first): make `~/masjid-signage` a git clone so deploys are `git pull` + reload.
+```
+curl -fsSL https://raw.githubusercontent.com/ahmedsyed22/MasjidSignage/main/deploy/deploy.sh -o ~/first-deploy.sh && bash ~/first-deploy.sh
+bash ~/masjid-signage/deploy/deploy.sh
+```
+
+1. Merge to `main` with the GitHub tests green, and get Ahmed's go-ahead.
+2. On the server run `deploy.sh` (newest `main`, or give a commit/tag). It backs up to `~/masjid-backups/<time>/`, switches the code, migrates and test-loads the app, and puts the old code back if a step fails. Success = `DEPLOY-OK`. It does not install packages: the virtualenv is shared with PriceBot, so do that separately and carefully if `requirements.txt` changes.
+3. On the PC run `powershell -ExecutionPolicy Bypass -File deploy\reload.ps1`: shows the server's commit, reloads through the PythonAnywhere API and checks the admin, feed, widget and PriceBot. Success = `ALL OK`. `-CheckOnly` skips the reload.
+   - The token is in the Windows user environment variable `PYTHONANYWHERE_API_TOKEN`. **Never print, log or commit it.**
+   - Ahmed has approved reloads as part of a deploy. Fallback: he presses **Reload** on the Web tab. Touching the WSGI file is not enough.
+4. Verify the feature itself on the live site before writing "deployed" in this file. Curl a TV sync payload with a screen's API key if the payload changed.
+5. To go back: `deploy.sh <older commit>`, then reload. Database changes only add columns, so older code still works.
+
+Never edit files on the server (deploys stop if you do) and never run `git clean` there: it can delete uploads, the database and keys. Test the script with `bash deploy/test_deploy.sh`.
 
 ### Publish a TV release
 
