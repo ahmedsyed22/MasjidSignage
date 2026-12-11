@@ -68,10 +68,12 @@ Repo: https://github.com/ahmedsyed22/MasjidSignage (public — never commit secr
 1. Zip `backend/` (with the `backend/` prefix), excluding `masjid.db`, `secret_key.txt`, `smtp.json`, `static/uploads`, APKs, tests, caches, `tv-version.json`.
 2. Upload via the PythonAnywhere Files page (about 3.8 MB and one file per upload).
 3. In a PythonAnywhere Bash console: back up `masjid.db`, `unzip -o` into `~/masjid-signage`, run `models.migrate(models.get_connection())`, print a summary.
-4. Press **Reload** on the Web tab (touching the WSGI file is not enough).
-5. Verify: curl a TV sync payload with a screen's API key; load the dashboard.
+4. Reload the web app through the PythonAnywhere API (touching the WSGI file is not enough): `POST https://www.pythonanywhere.com/api/v0/user/ahmedsyed22/webapps/ahmedsyed22.pythonanywhere.com/reload/` with header `Authorization: Token <token>`; expect HTTP 200.
+   - The token is in the Windows user environment variable `PYTHONANYWHERE_API_TOKEN`. If the session doesn't see it, read it with `[Environment]::GetEnvironmentVariable('PYTHONANYWHERE_API_TOKEN','User')`. **Never print, log or commit it.**
+   - Ahmed has approved reloads as part of a deploy. Fallback: he presses **Reload** on the Web tab.
+5. Verify: curl a TV sync payload with a screen's API key; load the dashboard; check PriceBot is up too (the reload restarts both).
 
-Possible improvement (ask Ahmed first): make `~/masjid-signage` a git clone so deploys are `git pull` + Reload; a PythonAnywhere API token would allow reloading from the command line.
+Possible improvement (ask Ahmed first): make `~/masjid-signage` a git clone so deploys are `git pull` + reload.
 
 ### Publish a TV release
 
