@@ -16,12 +16,12 @@ Repo: https://github.com/ahmedsyed22/MasjidSignage (public — never commit secr
 
 ## Status (2026-12-11)
 
-- **Live backend** on PythonAnywhere matches commit `9260242` (compared file by file on 2026-12-11). `main` is ahead: the TV offline alerts are **not live**.
+- **Live backend** on PythonAnywhere is commit `ae46a85`, deployed from git on 2026-12-11 and checked after the reload. `deploy\reload.ps1 -CheckOnly` shows the current one.
 - **TV app 1.5.1** (versionCode 7) is published; both TVs (`HALL-01` landscape, `LOBBY-01` portrait) self-update overnight. 1.4.0 → TVs updated themselves successfully (self-update confirmed working).
 - 1.5.x features: countdown bar counts to the next **Iqamah** (Jumu'ah khutbah on Fridays); big gold countdown N minutes before Iqamah (Settings → Iqamah countdown, default 5, 0 = off, editable message); per-TV switches "Donation QR codes" and "Announcements & ticker" (off also hides the regular ticker message); with both off the portrait table fills the screen (1.8× text, small AM/PM).
 - Earlier features: Ramadan mode (Settings → Ramadan: start date, 29/30 days, Imsak minutes, Taraweeh time + special nights, Eid times; Iftar/Taraweeh/Imsak countdowns, 7-day timetable slide, Eid slide), announcements = text flyers with "Where it shows" (slide / ticker), Flyers on / Times only per TV, portrait full-screen rotation with editable prayer-times page seconds, donation QR codes (Apple Pay/G Pay, Venmo, Cash App, PayPal), website widget.
-- TV offline email alerts are built and tested but **not deployed** (Settings → TV offline alerts; `check_offline_tvs.py` + `utils/offline_alert.py`). After deploying: check the scheduled task, Ahmed enters the mailbox app password, send a test email. The TV boxes stay on overnight, so no quiet hours.
-- Built on 2026-12-11, **not deployed**: sign-in limit (8 wrong tries per network address, then 15 minutes' wait), password change signs out other devices, prayer time checks (wrong order or missing days refused, jumps over 15 minutes flagged), nightly database backup, and an email to the alert recipients when the nightly task has a problem.
+- TV offline email alerts are live but **not set up or confirmed yet** (Settings → TV offline alerts; `check_offline_tvs.py` + `utils/offline_alert.py`). Still to do: Ahmed enters the mailbox app password and sends a test email. The TV boxes stay on overnight, so no quiet hours.
+- Also live since 2026-12-11: sign-in limit (8 wrong tries per network address, then 15 minutes' wait), password change signs out other devices, prayer time checks (wrong order or missing days refused, jumps over 15 minutes flagged), nightly database backup, and an email to the alert recipients when the nightly task has a problem.
 - Planned for TV app 1.5.2: a 404/401 that is not the signage app's own JSON error must not erase a TV's pairing (`SyncRepository.sync`); TV unit tests on GitHub; crash reports.
 - Ideas discussed but not built: admin roles (Owner / Editor / Flyers-only), Hijri ±1 day adjustment, congregation phone web app.
 
@@ -62,17 +62,16 @@ Repo: https://github.com/ahmedsyed22/MasjidSignage (public — never commit secr
 
 - Admin `https://ahmedsyed22.pythonanywhere.com/masjid/admin`; feed `/masjid/api/v1/public/prayer-times?days=N`; widget `/masjid/static/widget.js`; TV server URL **must include `/masjid`**.
 - Runs inside Ahmed's **PriceBot** (Django) web app: `/var/www/ahmedsyed22_pythonanywhere_com_wsgi.py` mounts the Flask app at `/masjid` with `DispatcherMiddleware` (not in this repo). Never break PriceBot.
-- Server code `~/masjid-signage/backend` (uploaded files until the first git deploy, see below); virtualenv `~/.virtualenvs/pricebot`; static mapping `/masjid/static/` → `~/masjid-signage/backend/static`.
+- Server code `~/masjid-signage/backend` (a git checkout since 2026-12-11); virtualenv `~/.virtualenvs/pricebot`; static mapping `/masjid/static/` → `~/masjid-signage/backend/static`.
 - Scheduled task daily 07:12 UTC: `cron_sync.py` — imports Aladhan times on the 1st of the month or when fewer than 35 days are loaded (so "last run N days ago" is normal). Every run first saves the database to `~/masjid-backups/daily` (newest 14 kept; uploaded images are not included). `deploy\fetch-backup.ps1` copies the newest to `files\masjid-backups` on the PC; keep it private.
-- Scheduled tasks hourly at minutes 10 and 40: `check_offline_tvs.py` (TV offline emails). Not verified; the script is not on the server until the alerts are deployed.
+- **Missing as of 2026-12-11** (checked through the API): two hourly tasks, at minutes 10 and 40, running `check_offline_tvs.py`. Without them no TV offline emails are sent.
 - Server-only files: `masjid.db`, `secret_key.txt`, `smtp.json` (mailbox app password for alerts; Ahmed enters it in Settings), `static/uploads/*`, `static/tv.apk`, `static/admin.apk`, `static/tv-version.json`. Backups of previous APKs and databases are in the home folder.
 
 ### Deploy backend
 
-**Not switched over yet:** the server folder is still uploaded files. The first git deploy needs Ahmed's go-ahead; he pastes this into a PythonAnywhere Bash console (later deploys: only the second command):
+Ahmed pastes this into a PythonAnywhere Bash console:
 
 ```
-curl -fsSL https://raw.githubusercontent.com/ahmedsyed22/MasjidSignage/main/deploy/deploy.sh -o ~/first-deploy.sh && bash ~/first-deploy.sh
 bash ~/masjid-signage/deploy/deploy.sh
 ```
 
