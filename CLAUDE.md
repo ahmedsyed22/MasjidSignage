@@ -16,12 +16,12 @@ Repo: https://github.com/ahmedsyed22/MasjidSignage (public — never commit secr
 
 ## Status (2026-12-11)
 
-- **Live backend** on PythonAnywhere matches `main` (32 tests pass).
+- **Live backend** on PythonAnywhere matches `main` as of 2026-12-11, except the Windows fixes and TV offline alerts (35 tests pass).
 - **TV app 1.5.1** (versionCode 7) is published; both TVs (`HALL-01` landscape, `LOBBY-01` portrait) self-update overnight. 1.4.0 → TVs updated themselves successfully (self-update confirmed working).
 - 1.5.x features: countdown bar counts to the next **Iqamah** (Jumu'ah khutbah on Fridays); big gold countdown N minutes before Iqamah (Settings → Iqamah countdown, default 5, 0 = off, editable message); per-TV switches "Donation QR codes" and "Announcements & ticker" (off also hides the regular ticker message); with both off the portrait table fills the screen (1.8× text, small AM/PM).
 - Earlier features: Ramadan mode (Settings → Ramadan: start date, 29/30 days, Imsak minutes, Taraweeh time + special nights, Eid times; Iftar/Taraweeh/Imsak countdowns, 7-day timetable slide, Eid slide), announcements = text flyers with "Where it shows" (slide / ticker), Flyers on / Times only per TV, portrait full-screen rotation with editable prayer-times page seconds, donation QR codes (Apple Pay/G Pay, Venmo, Cash App, PayPal), website widget.
-- Branch `release/v1.5.0` is fully merged into `main` and can be deleted (ask Ahmed).
-- Ideas discussed but not built: admin roles (Owner / Editor / Flyers-only), email alert when a TV is offline 30 min, Hijri ±1 day adjustment, congregation phone web app.
+- TV offline email alerts are built (Settings → TV offline alerts, off by default; `check_offline_tvs.py` + `utils/offline_alert.py`) but **not deployed yet**. They need two hourly PythonAnywhere tasks (minutes 10 and 40).
+- Ideas discussed but not built: admin roles (Owner / Editor / Flyers-only), Hijri ±1 day adjustment, congregation phone web app.
 
 ## Working agreement with Ahmed
 
@@ -60,11 +60,11 @@ Repo: https://github.com/ahmedsyed22/MasjidSignage (public — never commit secr
 - Runs inside Ahmed's **PriceBot** (Django) web app: `/var/www/ahmedsyed22_pythonanywhere_com_wsgi.py` mounts the Flask app at `/masjid` with `DispatcherMiddleware` (not in this repo). Never break PriceBot.
 - Server code `~/masjid-signage/backend` (uploaded, not a git checkout); virtualenv `~/.virtualenvs/pricebot`; static mapping `/masjid/static/` → `~/masjid-signage/backend/static`.
 - Scheduled task daily 07:12 UTC: `cron_sync.py` — imports Aladhan times on the 1st of the month or when fewer than 35 days are loaded (so "last run N days ago" is normal).
-- Server-only files: `masjid.db`, `secret_key.txt`, `static/uploads/*`, `static/tv.apk`, `static/admin.apk`, `static/tv-version.json`. Backups of previous APKs and databases are in the home folder.
+- Server-only files: `masjid.db`, `secret_key.txt`, `smtp.json` (mailbox app password for alerts; Ahmed enters it in Settings), `static/uploads/*`, `static/tv.apk`, `static/admin.apk`, `static/tv-version.json`. Backups of previous APKs and databases are in the home folder.
 
 ### Deploy backend
 
-1. Zip `backend/` (with the `backend/` prefix), excluding `masjid.db`, `secret_key.txt`, `static/uploads`, APKs, tests, caches, `tv-version.json`.
+1. Zip `backend/` (with the `backend/` prefix), excluding `masjid.db`, `secret_key.txt`, `smtp.json`, `static/uploads`, APKs, tests, caches, `tv-version.json`.
 2. Upload via the PythonAnywhere Files page (about 3.8 MB and one file per upload).
 3. In a PythonAnywhere Bash console: back up `masjid.db`, `unzip -o` into `~/masjid-signage`, run `models.migrate(models.get_connection())`, print a summary.
 4. Press **Reload** on the Web tab (touching the WSGI file is not enough).

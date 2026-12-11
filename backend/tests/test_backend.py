@@ -813,3 +813,117 @@ def test_iqamah_countdown_settings(client, tmp_path):
     row = models.get_settings(mconn)
     assert row["iqamah_countdown_minutes"] == 5
     assert row["iqamah_countdown_message"] == "Please silence your phones and straighten the rows"
+
+
+# ---------------------------------------------------------- TV offline alerts ---
+
+def test_offline_alert_emails_once_then_back_online(tmp_env):
+    from utils import offline_alert
+    conn, db_path, _ = tmp_env
+    now = datetime(2026, 12, 11, 20, 0, tzinfo=timezone.utc)
+    sent = []
+
+    def send(cfg, to, subject, body):
+        sent.append((to, subject, body))
+
+    def seen(code, minutes_ago):
+        stamp = (now - timedelta(minutes=minutes_ago)).isoformat().replace("+00:00", "Z")
+        conn.execute("UPDATE screens SET last_seen = ? WHERE screen_code = ?", (stamp, code))
+        conn.commit()
+
+    def check():
+        sent.clear()
+        return offline_alert.run(conn, db_path, now=now, send=send)
+
+    conn.execute("DELETE FROM screens")
+    for code in ("HALL", "LOBBY", "SPARE"):  # SPARE is never paired, so never reported
+        models.create_screen(conn, code.title(), "", code)
+    seen("HALL", 45)
+    seen("LOBBY", 2)
+
+    check()
+    assert sent == []  # off by default
+    models.update_row(conn, "settings", 1, {"offline_alert_enabled": 1, "offline_alert_emails": "a@x.org\nb@x.org"})
+
+    assert check().startswith("FAILED") and sent == []  # no mailbox yet; nothing marked as reported
+    offline_alert.save_smtp(db_path, "gmail", "tv@x.org", "secret")
+
+    def broken(*_a):
+        raise OSError("network down")
+    assert offline_alert.run(conn, db_path, now=now, send=broken).startswith("FAILED")
+
+    check()  # retried after the failure
+    assert len(sent) == 1
+    to, subject, body = sent[0]
+    assert to == ["a@x.org", "b@x.org"] and subject.endswith("Hall TV is offline")
+    assert "45 minutes ago" in body and "2:15 PM" in body and "Lobby" not in body and "Spare" not in body
+    check()
+    assert sent == []  # one email per outage
+
+    seen("LOBBY", 31)
+    check()
+    assert "all 2 TVs are offline" in sent[0][1]
+
+    seen("HALL", 1)
+    seen("LOBBY", 1)
+    check()
+    assert "2 TVs are back online" in sent[0][1]
+    check()
+    assert sent == []
+    seen("HALL", 29)
+    check()
+    assert sent == []  # under the 30 minute limit
+
+
+def test_offline_alert_settings_form(client, monkeypatch):
+    from utils import offline_alert
+    c, conn = client
+    db_path = conn.execute("PRAGMA database_list").fetchone()["file"]
+    token = login(c)
+    sent = []
+    monkeypatch.setattr(offline_alert, "send_email", lambda cfg, to, *_a: sent.append((cfg["password"], to)))
+
+    def post(**data):
+        return c.post("/admin/settings/offline-alerts", data={
+            "csrf_token": token, "offline_alert_enabled": "1", "offline_alert_emails": "a@x.org; b@x.org",
+            "offline_alert_minutes": "5", "mail_provider": "gmail", "mail_user": "tv@x.org",
+            "mail_app_password": "", "action": "save", **data}, follow_redirects=True).get_data(as_text=True)
+
+    assert "Enter the app password" in post()
+    assert "is not an email address" in post(offline_alert_emails="nonsense", mail_app_password="p")
+    assert "Choose Gmail or Yahoo" in post(mail_provider="evil.example", mail_app_password="p")
+    assert models.get_settings(conn)["offline_alert_enabled"] == 0
+
+    html = post(mail_app_password="abcd efgh", action="test")
+    assert "Test email sent" in html and "has not run yet" in html
+    assert sent == [("abcdefgh", ["a@x.org", "b@x.org"])]
+    assert "abcdefgh" not in html and "abcd efgh" not in html  # never shown again
+    s = models.get_settings(conn)
+    assert s["offline_alert_enabled"] == 1 and s["offline_alert_minutes"] == 15  # clamped
+
+    post()  # blank keeps the saved password
+    assert offline_alert.load_smtp(db_path)["password"] == "abcdefgh"
+    assert "Enter the app password" in post(mail_user="other@x.org")  # a new mailbox needs its own
+
+    conn.execute("UPDATE screens SET offline_alert_sent_at = 'x'")
+    conn.commit()
+    post(offline_alert_enabled="")
+    assert conn.execute("SELECT COUNT(*) FROM screens WHERE offline_alert_sent_at IS NOT NULL").fetchone()[0] == 0
+
+
+def test_offline_alert_migrates_old_database(tmp_path):
+    import sqlite3
+    path = str(tmp_path / "old-alerts.db")
+    old = sqlite3.connect(path)
+    old.executescript("\n".join(line for line in models.SCHEMA.splitlines() if "offline_alert" not in line))
+    old.execute("INSERT INTO settings (id, masjid_name, updated_at) VALUES (1, 'M', 'x')")
+    old.commit()
+    old.close()
+    conn = models.get_connection(path)
+    models.migrate(conn)
+    models.migrate(conn)
+    s = models.get_settings(conn)
+    assert s["offline_alert_enabled"] == 0 and s["offline_alert_minutes"] == 30 and s["offline_alert_emails"] == ""
+    models.create_screen(conn, "Hall", "", "HALL")
+    assert models.list_screens(conn)[0]["offline_alert_sent_at"] is None
+    conn.close()

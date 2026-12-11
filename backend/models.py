@@ -69,6 +69,11 @@ CREATE TABLE IF NOT EXISTS settings (
   eid_times TEXT NOT NULL DEFAULT '',
   iqamah_countdown_minutes INTEGER NOT NULL DEFAULT 5,
   iqamah_countdown_message TEXT NOT NULL DEFAULT 'Please silence your phones and straighten the rows',
+  offline_alert_enabled INTEGER NOT NULL DEFAULT 0,
+  offline_alert_emails TEXT NOT NULL DEFAULT '',
+  offline_alert_minutes INTEGER NOT NULL DEFAULT 30,
+  offline_alert_checked_at TEXT,
+  offline_alert_status TEXT,
   updated_at TEXT NOT NULL
 );
 
@@ -107,6 +112,7 @@ CREATE TABLE IF NOT EXISTS screens (
   times_page_seconds INTEGER NOT NULL DEFAULT 30,
   show_donations INTEGER NOT NULL DEFAULT 1,
   show_announcements INTEGER NOT NULL DEFAULT 1,
+  offline_alert_sent_at TEXT,
   created_at TEXT NOT NULL
 );
 
@@ -222,6 +228,12 @@ ADDED_COLUMNS = [
     ("settings", "iqamah_countdown_message", "TEXT NOT NULL DEFAULT 'Please silence your phones and straighten the rows'"),
     ("flyers", "show_slide", "INTEGER NOT NULL DEFAULT 1"),
     ("flyers", "show_ticker", "INTEGER NOT NULL DEFAULT 0"),
+    ("settings", "offline_alert_enabled", "INTEGER NOT NULL DEFAULT 0"),
+    ("settings", "offline_alert_emails", "TEXT NOT NULL DEFAULT ''"),
+    ("settings", "offline_alert_minutes", "INTEGER NOT NULL DEFAULT 30"),
+    ("settings", "offline_alert_checked_at", "TEXT"),
+    ("settings", "offline_alert_status", "TEXT"),
+    ("screens", "offline_alert_sent_at", "TEXT"),
 ]
 
 

@@ -9,3 +9,4 @@ static/uploads/audio/*
 !static/uploads/audio/.gitkeep
 static/uploads/branding/*
 !static/uploads/branding/.gitkeep
+smtp.json

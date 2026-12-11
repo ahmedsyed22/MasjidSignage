@@ -9,6 +9,7 @@ import hmac
 import io
 import os
 import secrets
+import smtplib
 from datetime import date, datetime, timedelta, timezone
 from functools import wraps
 from zoneinfo import ZoneInfo, available_timezones
@@ -30,7 +31,7 @@ from models import (
 )
 from utils import aladhan_sync
 from utils.branding import remove_files as remove_branding_files, save_logo
-from utils import ramadan
+from utils import offline_alert, ramadan
 from utils.payload import build_sync_payload, masjid_today, tv_app_release, upcoming_changes as build_sync_changes
 from utils.prayer_engine import IqamahEngine, build_day, fmt_12h, normalize_hhmm
 
@@ -867,7 +868,70 @@ def register_admin_routes(app):
         audio = {k: {"label": label, "filename": settings[col]} for k, (col, label) in AUDIO_KINDS.items()}
         donation_methods = models.list_donation_methods(conn, active_only=False)
         return render_template("admin/settings.html", settings=settings, audio=audio,
-                               donation_methods=donation_methods, ramadan_modes=ramadan.MODES)
+                               donation_methods=donation_methods, ramadan_modes=ramadan.MODES,
+                               mail_providers=offline_alert.PROVIDERS, mailbox=mailbox_summary(),
+                               alert_check_stale=alert_check_stale(settings))
+
+    def mailbox_summary():
+        # never pass the password to a template
+        cfg = offline_alert.load_smtp(app.config["DB_PATH"])
+        return {"provider": cfg["provider"], "user": cfg["user"]} if cfg else None
+
+    def alert_check_stale(settings):
+        checked = settings["offline_alert_checked_at"]
+        return not checked or (datetime.now(timezone.utc) - datetime.fromisoformat(checked.replace("Z", "+00:00"))
+                               > timedelta(hours=2))
+
+    @app.route("/admin/settings/offline-alerts", methods=["POST"])
+    @login_required
+    def offline_alerts_save():
+        conn, f, db_path = db(), request.form, app.config["DB_PATH"]
+        back = redirect(url_for("masjid_settings") + "#offline-alerts")
+        enabled = 1 if f.get("offline_alert_enabled") else 0
+        try:
+            recipients = offline_alert.parse_emails(f.get("offline_alert_emails"))
+            provider = f.get("mail_provider", "")
+            if provider not in offline_alert.PROVIDERS:
+                raise ValueError("Choose Gmail or Yahoo Mail.")
+            users = offline_alert.parse_emails(f.get("mail_user"))
+            if len(users) > 1:
+                raise ValueError("Send from one email address only.")
+            user = users[0] if users else ""
+            password = "".join(f.get("mail_app_password", "").split())  # Gmail shows it in groups of four
+            saved = offline_alert.load_smtp(db_path)
+            if password and not user:
+                raise ValueError("Enter the email address the app password belongs to.")
+            if user and not password and (not saved or (saved["provider"], saved["user"]) != (provider, user)):
+                raise ValueError("Enter the app password for that email address.")
+            testing = f.get("action") == "test"
+            if (enabled or testing) and not recipients:
+                raise ValueError("Enter at least one address to send alerts to.")
+            if (enabled or testing) and not user:
+                raise ValueError("Enter the email address to send from, and its app password.")
+        except ValueError as exc:
+            flash(f"TV offline alerts not saved: {exc}", "danger")
+            return back
+        if password:
+            offline_alert.save_smtp(db_path, provider, user, password)
+        update_row(conn, "settings", 1, {
+            "offline_alert_enabled": enabled,
+            "offline_alert_emails": "\n".join(recipients),
+            "offline_alert_minutes": parse_int(f.get("offline_alert_minutes"), 30, 15, 1440),
+        })
+        if not enabled:  # start clean next time instead of reporting old outages as "back online"
+            conn.execute("UPDATE screens SET offline_alert_sent_at = NULL")
+            conn.commit()
+        flash("TV offline alerts saved. They are " + ("on." if enabled else "off."), "success")
+        if testing:
+            try:
+                offline_alert.send_email(
+                    offline_alert.load_smtp(db_path), recipients,
+                    f"{get_settings(conn)['masjid_name']}: test of TV offline alerts",
+                    "This is a test. Emails like this one arrive when a TV stops checking in.\n")
+                flash(f"Test email sent to {', '.join(recipients)}.", "success")
+            except (OSError, smtplib.SMTPException) as exc:
+                flash(f"Test email failed: {offline_alert.explain(exc)}.", "danger")
+        return back
 
     @app.route("/admin/settings/iqamah-countdown", methods=["POST"])
     @login_required

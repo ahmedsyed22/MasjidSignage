@@ -100,6 +100,19 @@ The script prints each screen's pairing PIN.
 It imports the current month and the next two when fewer than 35 days are loaded, and always on the 1st.
 Days you edited by hand are never overwritten.
 
+### 7. TV offline emails (optional)
+
+**Tasks** tab: add two **hourly** tasks, one at minute 10 and one at minute 40, both with this command:
+
+```
+/home/USER/.virtualenvs/masjid/bin/python /home/USER/masjid-signage/backend/check_offline_tvs.py
+```
+
+Then in the admin portal open **Settings → TV offline alerts**, enter who gets the emails and a Gmail or
+Yahoo address with an **app password** to send from, and press **Save and send a test email**. With the
+30-minute setting, the email arrives 30 to 60 minutes after a TV's last check-in. The mailbox login is
+stored in `backend/smtp.json` on the server; never commit or share that file.
+
 ### Updating the backend later
 
 Upload the changed files (or the new zip), run `pip install -r requirements.txt` if requirements

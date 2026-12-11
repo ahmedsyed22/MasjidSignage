@@ -227,6 +227,8 @@ CREATE TABLE settings (                       -- single row, id = 1
   logo_filename TEXT, logo_on_dark_filename TEXT,   -- added in v1.1 (models.migrate adds them)
   iqamah_countdown_minutes INTEGER NOT NULL DEFAULT 5,   -- v1.5: 0 = off
   iqamah_countdown_message TEXT NOT NULL DEFAULT 'Please silence your phones and straighten the rows',
+  offline_alert_enabled INTEGER NOT NULL DEFAULT 0, offline_alert_emails TEXT NOT NULL DEFAULT '',   -- server only, not in the payload
+  offline_alert_minutes INTEGER NOT NULL DEFAULT 30, offline_alert_checked_at TEXT, offline_alert_status TEXT,
   updated_at TEXT NOT NULL
 );
 
@@ -255,6 +257,7 @@ CREATE TABLE screens (
   orientation TEXT NOT NULL DEFAULT 'landscape',   -- v1.2: landscape | portrait_cw | portrait_ccw
   show_flyers INTEGER NOT NULL DEFAULT 1, times_page_seconds INTEGER NOT NULL DEFAULT 30,
   show_donations INTEGER NOT NULL DEFAULT 1, show_announcements INTEGER NOT NULL DEFAULT 1,   -- v1.5
+  offline_alert_sent_at TEXT,                 -- set while an outage has been emailed; not in the payload
   created_at TEXT NOT NULL
 );
 
