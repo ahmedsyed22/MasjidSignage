@@ -927,3 +927,31 @@ def test_offline_alert_migrates_old_database(tmp_path):
     models.create_screen(conn, "Hall", "", "HALL")
     assert models.list_screens(conn)[0]["offline_alert_sent_at"] is None
     conn.close()
+
+
+def test_offline_alert_message_headers(monkeypatch):
+    from utils import offline_alert
+    sent = []
+
+    class FakeSMTP:
+        def __init__(self, host, port, timeout):
+            assert (host, port) == ("smtp.mail.yahoo.com", 465)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_a):
+            pass
+
+        def login(self, user, password):
+            assert (user, password) == ("tv@x.org", "p")
+
+        def send_message(self, msg):
+            sent.append(msg)
+
+    monkeypatch.setattr(offline_alert.smtplib, "SMTP_SSL", FakeSMTP)
+    offline_alert.send_email({"provider": "yahoo", "user": "tv@x.org", "password": "p"},
+                             ["a@x.org", "b@x.org"], "Hall\nis offline", "Body")
+    msg = sent[0]
+    assert msg["To"] == "a@x.org, b@x.org" and msg["Subject"] == "Hall is offline"
+    assert msg["Date"] and msg["Message-ID"].endswith("@x.org>")

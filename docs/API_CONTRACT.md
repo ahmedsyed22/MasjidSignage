@@ -68,9 +68,9 @@ falling back to the request's remote address).
   "config_hash": "sha256 of the payload content (stable when nothing changed)",
 
   "masjid": {
-    "name": "Masjid Al-Noor",
+    "name": "Masjid As-Salam",
     "timezone": "America/New_York",
-    "ticker_message": "Welcome to Masjid Al-Noor …",
+    "ticker_message": "Welcome to Masjid As-Salam …",
     "takeover_message": "Please Silence Your Phones & Straighten the Rows",
     "welcome_title": "Welcome",
     "welcome_text": "Indeed, prayer has been decreed upon the believers a decree of specified times. (4:103)",

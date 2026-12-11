@@ -13,6 +13,7 @@ import re
 import smtplib
 from datetime import datetime, timedelta, timezone
 from email.message import EmailMessage
+from email.utils import formatdate, make_msgid
 from zoneinfo import ZoneInfo
 
 import models
@@ -65,6 +66,9 @@ def send_email(cfg, recipients, subject, body):
     msg["Subject"] = " ".join(subject.split())
     msg["From"] = cfg["user"]
     msg["To"] = ", ".join(recipients)
+    # Mail services may reject or hide messages without these two.
+    msg["Date"] = formatdate()
+    msg["Message-ID"] = make_msgid(domain=cfg["user"].split("@")[1])
     msg.set_content(body)
     with smtplib.SMTP_SSL(PROVIDERS[cfg["provider"]][1], SMTP_PORT, timeout=20) as smtp:
         smtp.login(cfg["user"], cfg["password"])

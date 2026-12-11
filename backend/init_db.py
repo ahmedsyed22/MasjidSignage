@@ -38,9 +38,9 @@ def seed(conn, admin_password=None, quiet=False):
                    takeover_minutes_jumuah, updated_at)
                VALUES (1,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
             (
-                "Masjid Al-Noor",
+                "Masjid As-Salam",
                 "America/New_York",
-                "Welcome to Masjid Al-Noor • Weekend Islamic School registration is open • "
+                "Welcome to Masjid As-Salam • Weekend Islamic School registration is open • "
                 "Please park only in marked spaces",
                 "Please Silence Your Phones & Straighten the Rows",
                 "Welcome to the House of Allah",
