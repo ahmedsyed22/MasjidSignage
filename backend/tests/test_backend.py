@@ -779,22 +779,23 @@ def test_iqamah_countdown_settings(client, tmp_path):
     assert m["iqamah_countdown_message"] == "Please silence your phones and straighten the rows"
     html = c.get("/admin/settings").get_data(as_text=True)
     assert "Iqamah countdown" in html and 'name="iqamah_countdown_minutes"' in html
-    s = models.get_settings(conn)
-    base = {"csrf_token": token, "masjid_name": s["masjid_name"], "ticker_message": s["ticker_message"],
-            "takeover_message": s["takeover_message"], "donation_label": s["donation_label"]}
-    c.post("/admin/settings", data={**base, "iqamah_countdown_minutes": "8",
-                                    "iqamah_countdown_message": "  Rows   straight,\nphones off  " + "x" * 200})
+    url = "/admin/settings/iqamah-countdown"
+    assert c.post(url, data={"csrf_token": token, "iqamah_countdown_minutes": "8",
+                             "iqamah_countdown_message": "  Rows straight  " + "x" * 200}).status_code == 302
     m = sync()["masjid"]
     assert m["iqamah_countdown_minutes"] == 8
-    assert m["iqamah_countdown_message"].startswith("Rows straight, phones off x")
+    assert m["iqamah_countdown_message"].startswith("Rows straight  x")
     assert len(m["iqamah_countdown_message"]) == 120
-    c.post("/admin/settings", data={**base, "iqamah_countdown_minutes": "0", "iqamah_countdown_message": ""})
+    c.post(url, data={"csrf_token": token, "iqamah_countdown_minutes": "0", "iqamah_countdown_message": ""})
     m = sync()["masjid"]
     assert m["iqamah_countdown_minutes"] == 0 and m["iqamah_countdown_message"] == ""
-    c.post("/admin/settings", data={**base, "iqamah_countdown_minutes": "999", "iqamah_countdown_message": "Hi"})
+    c.post(url, data={"csrf_token": token, "iqamah_countdown_minutes": "999", "iqamah_countdown_message": "Hi"})
     assert sync()["masjid"]["iqamah_countdown_minutes"] == 30
-    # a form without the countdown fields leaves them alone
-    c.post("/admin/settings", data=base)
+    # saving the main settings form leaves the countdown alone
+    s = models.get_settings(conn)
+    c.post("/admin/settings", data={"csrf_token": token, "masjid_name": s["masjid_name"],
+                                    "ticker_message": s["ticker_message"], "takeover_message": s["takeover_message"],
+                                    "donation_label": s["donation_label"]})
     assert sync()["masjid"]["iqamah_countdown_minutes"] == 30
     # an old database gets the defaults
     import sqlite3

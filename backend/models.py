@@ -216,13 +216,12 @@ ADDED_COLUMNS = [
     ("settings", "taraweeh_time", "TEXT"),
     ("settings", "taraweeh_nights", "TEXT NOT NULL DEFAULT ''"),
     ("settings", "eid_times", "TEXT NOT NULL DEFAULT ''"),
-    ("flyers", "show_slide", "INTEGER NOT NULL DEFAULT 1"),
-    ("flyers", "show_ticker", "INTEGER NOT NULL DEFAULT 0"),
     ("screens", "show_donations", "INTEGER NOT NULL DEFAULT 1"),
     ("screens", "show_announcements", "INTEGER NOT NULL DEFAULT 1"),
     ("settings", "iqamah_countdown_minutes", "INTEGER NOT NULL DEFAULT 5"),
-    ("settings", "iqamah_countdown_message",
-     "TEXT NOT NULL DEFAULT 'Please silence your phones and straighten the rows'"),
+    ("settings", "iqamah_countdown_message", "TEXT NOT NULL DEFAULT 'Please silence your phones and straighten the rows'"),
+    ("flyers", "show_slide", "INTEGER NOT NULL DEFAULT 1"),
+    ("flyers", "show_ticker", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 

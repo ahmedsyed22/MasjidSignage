@@ -21,17 +21,6 @@
       <div class="mb-3"><label class="form-label">Upcoming Iqamah change alerts look ahead</label>
         <div class="input-group" style="max-width:14rem"><input class="form-control" type="number" name="iqamah_alert_lookahead_days" min="0" max="30" value="{{ settings.iqamah_alert_lookahead_days }}"><span class="input-group-text">days</span></div></div>
 
-      <hr class="my-4"><h2 class="h6 text-uppercase text-muted" id="iqamah-countdown">Iqamah countdown</h2>
-      <p class="small text-muted">A big gold countdown (“DHUHR IQAMAH IN 4:32”) on every TV in the last minutes before each Iqamah. The full-screen takeover still runs at Iqamah time.</p>
-      <div class="row g-3 mb-3">
-        <div class="col-md-4"><label class="form-label" for="icm">Show it for the last</label>
-          <div class="input-group"><input class="form-control" type="number" id="icm" name="iqamah_countdown_minutes" min="0" max="30" value="{{ settings.iqamah_countdown_minutes if settings.iqamah_countdown_minutes is not none else 5 }}"><span class="input-group-text">min</span></div>
-          <div class="form-text">Same for every prayer. 0 = off.</div></div>
-        <div class="col-md-8"><label class="form-label" for="icmsg">Message under the countdown</label>
-          <input class="form-control" id="icmsg" name="iqamah_countdown_message" maxlength="120" value="{{ settings.iqamah_countdown_message or '' }}" placeholder="Please silence your phones and straighten the rows">
-          <div class="form-text">Up to 120 characters. Leave blank for no message.</div></div>
-      </div>
-
       <hr class="my-4"><h2 class="h6 text-uppercase text-muted">Takeover length per prayer (minutes)</h2>
       <p class="small text-muted">Blank = use each screen's default duration.</p>
       <div class="row g-2 mb-3">
@@ -47,6 +36,20 @@
       <button class="btn btn-masjid mt-2">Save settings</button>
     </div></form>
 
+
+    <form method="post" action="{{ url_for('iqamah_countdown_save') }}" class="card mt-4" id="iqamah-countdown"><div class="card-header">Iqamah countdown</div><div class="card-body">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <p class="small text-muted">Every TV counts down to the next Iqamah. In the last few minutes it shows a large gold countdown with your message (in landscape it replaces the flyer; flyers pause). On Fridays it counts to the Jumu'ah khutbah.</p>
+      <div class="row g-3 align-items-end">
+        <div class="col-md-4"><label class="form-label">Big countdown starts (minutes before Iqamah)</label>
+          <input class="form-control" type="number" min="0" max="30" name="iqamah_countdown_minutes" value="{{ settings.iqamah_countdown_minutes if settings.iqamah_countdown_minutes is not none else 5 }}">
+          <div class="form-text">0 turns the big countdown off.</div></div>
+        <div class="col-md-8"><label class="form-label">Message under the countdown</label>
+          <input class="form-control" name="iqamah_countdown_message" maxlength="120" value="{{ settings.iqamah_countdown_message or '' }}">
+          <div class="form-text">Leave blank for no message.</div></div>
+      </div>
+      <button class="btn btn-masjid mt-3">Save Iqamah countdown</button>
+    </div></form>
 
     <form method="post" action="{{ url_for('ramadan_save') }}" class="card mt-4" id="ramadan"><div class="card-header">Ramadan</div><div class="card-body">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

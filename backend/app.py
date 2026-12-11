@@ -337,9 +337,9 @@ def register_admin_routes(app):
             "volume_percent": parse_int(form.get("volume_percent"), 80, 0, 100),
             "orientation": orientation,
             "show_flyers": 1 if form.get("show_flyers") else 0,
+            "times_page_seconds": parse_int(form.get("times_page_seconds"), 30, 10, 600),
             "show_donations": 1 if form.get("show_donations") else 0,
             "show_announcements": 1 if form.get("show_announcements") else 0,
-            "times_page_seconds": parse_int(form.get("times_page_seconds"), 30, 10, 600),
         }
 
     @app.route("/admin/screens/new", methods=["GET", "POST"])
@@ -358,8 +358,7 @@ def register_admin_routes(app):
         defaults = {"enable_iqamah_takeover": 1, "takeover_duration_minutes": 10,
                     "adhan_audio_mode": "off", "iqamah_audio_mode": "off", "volume_percent": 80,
                     "orientation": "landscape", "show_flyers": 1,
-                    "show_donations": 1, "show_announcements": 1,
-                    "times_page_seconds": 30}
+                    "times_page_seconds": 30, "show_donations": 1, "show_announcements": 1}
         form = request.form if request.method == "POST" else defaults
         return render_template("admin/screen_form.html", screen=None, form=form,
                                adhan_modes=ADHAN_AUDIO_MODES, iqamah_modes=IQAMAH_AUDIO_MODES,
@@ -856,11 +855,6 @@ def register_admin_routes(app):
                     "iqamah_alert_lookahead_days": parse_int(request.form.get("iqamah_alert_lookahead_days"), 7, 0, 30),
                     "updated_at": utcnow_iso(),
                 }
-                if "iqamah_countdown_minutes" in request.form:
-                    values["iqamah_countdown_minutes"] = parse_int(
-                        request.form.get("iqamah_countdown_minutes"), 5, 0, 30)
-                    values["iqamah_countdown_message"] = " ".join(
-                        request.form.get("iqamah_countdown_message", "").split())[:120]
                 for key in PRAYERS + ["jumuah"]:
                     raw = request.form.get(f"takeover_minutes_{key}", "").strip()
                     values[f"takeover_minutes_{key}"] = parse_int(raw, 10, 1, 60) if raw else None
@@ -874,6 +868,18 @@ def register_admin_routes(app):
         donation_methods = models.list_donation_methods(conn, active_only=False)
         return render_template("admin/settings.html", settings=settings, audio=audio,
                                donation_methods=donation_methods, ramadan_modes=ramadan.MODES)
+
+    @app.route("/admin/settings/iqamah-countdown", methods=["POST"])
+    @login_required
+    def iqamah_countdown_save():
+        message = request.form.get("iqamah_countdown_message", "").strip()[:120]
+        update_row(db(), "settings", 1, {
+            "iqamah_countdown_minutes": parse_int(request.form.get("iqamah_countdown_minutes"), 5, 0, 30),
+            "iqamah_countdown_message": message,
+            "updated_at": utcnow_iso(),
+        })
+        flash("Iqamah countdown saved. TVs update within 5 minutes.", "success")
+        return redirect(url_for("masjid_settings") + "#iqamah-countdown")
 
     @app.route("/admin/settings/ramadan", methods=["POST"])
     @login_required

@@ -36,8 +36,8 @@
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
             <button class="btn btn-sm {{ 'btn-outline-success' if s.show_flyers else 'btn-warning' }}" title="Switch the flyer slideshow on or off for this TV">
               {{ 'Flyers on' if s.show_flyers else 'Times only' }}</button></form>
-          {% if s.show_donations == 0 %}<div class="text-muted mt-1">No QR codes</div>{% endif %}
-          {% if s.show_announcements == 0 %}<div class="text-muted mt-1">No ticker</div>{% endif %}</td>
+          {% if s.show_donations is not none and not s.show_donations %}<div class="text-muted">No QR codes</div>{% endif %}
+          {% if s.show_announcements is not none and not s.show_announcements %}<div class="text-muted">No ticker</div>{% endif %}</td>
         <td class="small">{{ s.last_seen|ago }}{% if s.app_version %}<div class="text-muted">v{{ s.app_version }} · {{ s.ip_address }}</div>{% if s.update_note %}<span class="badge {{ s.update_note[1] }}" title="{{ 'Run install-on-tv.bat once; after that the TV updates itself' if 'manual' in s.update_note[0] else 'The TV installs the new version by itself between 1 and 3 AM' }}">{{ s.update_note[0] }}</span>{% endif %}{% endif %}</td>
         <td>{% if s.enable_iqamah_takeover %}<span class="badge text-bg-success">{{ s.takeover_duration_minutes }} min</span>{% else %}<span class="badge text-bg-secondary">Off</span>{% endif %}</td>
         <td>{{ {'off':'Off','chime':'Chime','full_adhan':'Full Adhan'}[s.adhan_audio_mode] }}</td>
