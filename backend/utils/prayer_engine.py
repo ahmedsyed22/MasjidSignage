@@ -38,6 +38,17 @@ def normalize_hhmm(value):
     return fmt_hhmm(parse_hhmm(value))
 
 
+def check_order(times):
+    """Raise ValueError unless Fajr < Sunrise < ... < Isha. `times` maps each key to HH:MM.
+
+    Isha after midnight (far-northern summers) is not supported, here or on the TVs.
+    """
+    for earlier, later in zip(ALL_TIMES, ALL_TIMES[1:]):
+        if parse_hhmm(times[earlier]) >= parse_hhmm(times[later]):
+            raise ValueError(f"{PRAYER_NAMES[earlier]} ({times[earlier]}) must be before "
+                             f"{PRAYER_NAMES[later]} ({times[later]})")
+
+
 def fmt_12h(hhmm):
     total = parse_hhmm(hhmm)
     h, m = divmod(total, 60)

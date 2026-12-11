@@ -84,6 +84,19 @@ def explain(exc):
     return f"could not send through the mail server ({type(exc).__name__})"
 
 
+def notify(conn, db_path, subject, body):
+    """Email the alert recipients about another problem. Returns a line for the task log."""
+    settings = models.get_settings(conn)
+    cfg, recipients = load_smtp(db_path), settings["offline_alert_emails"].split()
+    if not (settings["offline_alert_enabled"] and cfg and recipients):
+        return "No email sent: alerts are off or not set up."
+    try:
+        send_email(cfg, recipients, f"{settings['masjid_name']}: {subject}", body)
+    except (OSError, smtplib.SMTPException) as exc:
+        return f"FAILED to send email: {explain(exc)}."
+    return f"Emailed: {subject}"
+
+
 # ------------------------------------------------------------------- check ---
 
 def _parse(iso):

@@ -31,9 +31,9 @@ from models import (
 )
 from utils import aladhan_sync
 from utils.branding import remove_files as remove_branding_files, save_logo
-from utils import offline_alert, ramadan
+from utils import login_guard, offline_alert, ramadan
 from utils.payload import build_sync_payload, masjid_today, tv_app_release, upcoming_changes as build_sync_changes
-from utils.prayer_engine import IqamahEngine, build_day, fmt_12h, normalize_hhmm
+from utils.prayer_engine import IqamahEngine, build_day, check_order, fmt_12h, normalize_hhmm
 
 BASE_DIR = models.BASE_DIR
 UPLOAD_DIR = os.path.join(BASE_DIR, "static", "uploads")
@@ -168,7 +168,11 @@ def is_online(last_seen):
 def login_required(view):
     @wraps(view)
     def wrapper(*args, **kwargs):
-        if not session.get("admin_id"):
+        user = db().execute("SELECT session_version FROM admin_users WHERE id = ?",
+                            (session.get("admin_id"),)).fetchone()
+        # A password change raises session_version, which signs out every other device.
+        if user is None or user["session_version"] != session.get("session_version", 0):
+            session.clear()
             return redirect(url_for("login", next=request.path))
         return view(*args, **kwargs)
     return wrapper
@@ -255,15 +259,21 @@ def register_admin_routes(app):
     @app.route("/admin/login", methods=["GET", "POST"])
     def login():
         if request.method == "POST":
+            if login_guard.is_blocked(db(), request.remote_addr):
+                flash("Too many wrong sign-ins. Wait 15 minutes and try again.", "danger")
+                return render_template("admin/login.html"), 429
             user = db().execute("SELECT * FROM admin_users WHERE username = ?",
                                 (request.form.get("username", "").strip(),)).fetchone()
             if user and check_password_hash(user["password_hash"], request.form.get("password", "")):
+                login_guard.clear(db(), request.remote_addr)
                 session.clear()
                 session.permanent = True
                 session["admin_id"] = user["id"]
+                session["session_version"] = user["session_version"]
                 session["admin_user"] = user["username"]
                 nxt = request.args.get("next", "")
                 return redirect(request.script_root + nxt if nxt.startswith("/admin") else url_for("dashboard"))
+            login_guard.record_failure(db(), request.remote_addr)
             flash("Wrong username or password.", "danger")
         return render_template("admin/login.html")
 
@@ -285,8 +295,11 @@ def register_admin_routes(app):
             elif new != request.form.get("confirm_password", ""):
                 flash("New passwords do not match.", "danger")
             else:
-                update_row(db(), "admin_users", user["id"], {"password_hash": generate_password_hash(new)})
-                flash("Password changed.", "success")
+                version = user["session_version"] + 1
+                update_row(db(), "admin_users", user["id"],
+                           {"password_hash": generate_password_hash(new), "session_version": version})
+                session["session_version"] = version  # this device stays signed in
+                flash("Password changed. Other devices were signed out.", "success")
                 return redirect(url_for("dashboard"))
         return render_template("admin/password.html")
 
@@ -477,7 +490,7 @@ def register_admin_routes(app):
             else:
                 months = list(aladhan_sync.months_from(today, 2))
             summary = aladhan_sync.sync_months(conn, months)
-            flash(summary["status"], "success")
+            flash(summary["status"], "warning" if summary["warnings"] else "success")
         except (aladhan_sync.SyncError, ValueError) as exc:
             flash(f"Import failed: {exc}", "danger")
         return redirect(url_for("location"))
@@ -499,6 +512,8 @@ def register_admin_routes(app):
               f"{summary['skipped']} manual rows kept.", "success" if not errors else "warning")
         for err in errors[:10]:
             flash(err, "danger")
+        for warning in summary["warnings"][:10]:
+            flash(f"Please check: {warning}", "warning")
         return redirect(url_for("location"))
 
     # -------------------------------------------------- iqamah rules & jumuah --
@@ -658,6 +673,7 @@ def register_admin_routes(app):
                 if value != normalize_hhmm(row[key]):
                     adhan_changed = True
             if adhan_changed:
+                check_order(new_adhan)
                 conn.execute(
                     """UPDATE prayer_times SET fajr=?, sunrise=?, dhuhr=?, asr=?, maghrib=?, isha=?,
                            source='manual', manual_override=1, updated_at=? WHERE date=?""",

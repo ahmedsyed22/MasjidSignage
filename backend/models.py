@@ -35,7 +35,13 @@ CREATE TABLE IF NOT EXISTS admin_users (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   username TEXT UNIQUE NOT NULL,
   password_hash TEXT NOT NULL,
+  session_version INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS login_failures (
+  address TEXT NOT NULL,
+  failed_at TEXT NOT NULL
 );
 
 CREATE TABLE IF NOT EXISTS settings (
@@ -234,6 +240,7 @@ ADDED_COLUMNS = [
     ("settings", "offline_alert_checked_at", "TEXT"),
     ("settings", "offline_alert_status", "TEXT"),
     ("screens", "offline_alert_sent_at", "TEXT"),
+    ("admin_users", "session_version", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 

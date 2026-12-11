@@ -955,3 +955,165 @@ def test_offline_alert_message_headers(monkeypatch):
     msg = sent[0]
     assert msg["To"] == "a@x.org, b@x.org" and msg["Subject"] == "Hall is offline"
     assert msg["Date"] and msg["Message-ID"].endswith("@x.org>")
+
+
+# ------------------------------------------------- sign-in, time checks, backups ---
+
+def test_login_slows_down_after_repeated_failures(client):
+    from utils import login_guard
+    c, conn = client
+    token = csrf(c, "/admin/login")
+
+    def attempt(password, ip="203.0.113.5"):
+        return c.post("/admin/login", data={"username": "admin", "password": password, "csrf_token": token},
+                      environ_base={"REMOTE_ADDR": ip}).status_code
+
+    assert [attempt("wrong") for _ in range(login_guard.MAX_FAILURES)] == [200] * login_guard.MAX_FAILURES
+    assert attempt("correct-horse-battery") == 429  # even the right password has to wait
+    old = (datetime.now(timezone.utc) - login_guard.WINDOW).isoformat(timespec="seconds")
+    conn.execute("UPDATE login_failures SET failed_at = ?", (old,))
+    conn.commit()
+    assert attempt("correct-horse-battery") == 302
+
+
+def test_login_block_is_per_address(client):
+    from utils import login_guard
+    _, conn = client
+    for _ in range(login_guard.MAX_FAILURES):
+        login_guard.record_failure(conn, "2001:db8:1:2::1")
+    assert login_guard.is_blocked(conn, "2001:db8:1:2:ffff::9")  # same home network
+    assert not login_guard.is_blocked(conn, "2001:db8:1:3::1")
+    assert not login_guard.is_blocked(conn, "203.0.113.5")
+    login_guard.clear(conn, "2001:db8:1:2::7")
+    assert not login_guard.is_blocked(conn, "2001:db8:1:2::1")
+
+
+def test_password_change_signs_out_other_devices(client):
+    c, _ = client
+    phone = c.application.test_client()
+    login(phone)
+    token = login(c)
+    r = c.post("/admin/password", data={"csrf_token": token, "current_password": "correct-horse-battery",
+                                        "new_password": "another-long-one", "confirm_password": "another-long-one"})
+    assert r.status_code == 302
+    assert c.get("/admin").status_code == 200
+    r = phone.get("/admin")
+    assert r.status_code == 302 and "/admin/login" in r.headers["Location"]
+
+
+def test_sessions_from_before_the_update_stay_signed_in(client):
+    c, _ = client
+    login(c)
+    with c.session_transaction() as s:
+        del s["session_version"]
+    assert c.get("/admin").status_code == 200
+
+
+class ChangedAladhan(FakeAladhan):
+    """FakeAladhan with one day altered by `change(days)`."""
+
+    def __init__(self, change):
+        super().__init__()
+        self.change = change
+
+    def get(self, *a, **k):
+        r = super().get(*a, **k)
+        self.change(r._payload["data"])
+        return r
+
+
+def test_import_refuses_impossible_or_missing_times(tmp_env):
+    conn, _, _ = tmp_env
+    aladhan_sync.sync_months(conn, [(2026, 12)], session=FakeAladhan())
+    before = models.get_prayer_row(conn, "2026-12-10")["fajr"]
+
+    def swapped(days):
+        days[9]["timings"]["Fajr"] = "20:00 (EST)"
+
+    with pytest.raises(aladhan_sync.SyncError, match="2026-12-10.*Fajr"):
+        aladhan_sync.sync_months(conn, [(2026, 12)], session=ChangedAladhan(swapped))
+    with pytest.raises(aladhan_sync.SyncError, match="every day"):
+        aladhan_sync.sync_months(conn, [(2026, 12)], session=ChangedAladhan(lambda days: days.pop()))
+    assert models.get_prayer_row(conn, "2026-12-10")["fajr"] == before  # good times are kept
+
+
+def test_import_warns_about_jumps_but_not_clock_changes(tmp_env):
+    conn, _, _ = tmp_env
+
+    def jump(days):
+        days[9]["timings"]["Asr"] = "15:10 (EST)"
+
+    summary = aladhan_sync.sync_months(conn, [(2026, 12)], session=ChangedAladhan(jump))
+    assert len(summary["warnings"]) == 2 and "Asr jumps" in summary["warnings"][0]  # there and back
+    assert "PLEASE CHECK" in models.get_aladhan_settings(conn)["last_sync_status"]
+
+    header = "date,fajr,sunrise,dhuhr,asr,maghrib,isha\n"
+    spring = ("2027-03-13,04:55,06:12,12:05,15:20,17:58,19:15\n"
+              "2027-03-14,05:53,07:10,13:05,16:21,18:59,20:16\n")  # clocks go forward
+    summary, errors = aladhan_sync.import_csv(conn, header + spring)
+    assert summary["inserted"] == 2 and not errors and not summary["warnings"]
+
+    summary, errors = aladhan_sync.import_csv(conn, header + "2027-05-01,20:00,07:00,03:00,14:00,05:00,01:00\n")
+    assert summary["inserted"] == 0 and "must be before" in errors[0]
+
+
+def test_timetable_edit_refuses_wrong_order(client):
+    c, conn = client
+    token = login(c)
+    day = masjid_today(models.get_settings(conn)).isoformat()
+    row = models.get_prayer_row(conn, day)
+    form = {f"adhan_{k}": row[k] for k in models.ALL_TIMES}
+    r = c.post(f"/admin/timetable/{day}", data={**form, "adhan_asr": "04:00", "csrf_token": token}, follow_redirects=True)
+    assert b"must be before" in r.data
+    assert models.get_prayer_row(conn, day)["asr"] == row["asr"]
+
+
+def test_backup_is_complete_and_keeps_two_weeks(synced):
+    from utils import backup
+    conn, _, tmp_path = synced
+    folder = tmp_path / "daily"
+    for i in range(backup.KEEP + 3):
+        path = backup.run(conn, date(2026, 12, 1) + timedelta(days=i), folder=str(folder))
+    (folder / "my-own-copy.db").write_text("keep")
+    backup.run(conn, date(2026, 12, 17), folder=str(folder))  # same day again replaces it
+    names = sorted(os.listdir(folder))
+    assert names[0] == "masjid-2026-12-04.db" and len(names) == backup.KEEP + 1 and "my-own-copy.db" in names
+    copy = models.get_connection(path)
+    count = "SELECT COUNT(*) FROM prayer_times"
+    assert copy.execute(count).fetchone()[0] == conn.execute(count).fetchone()[0] > 0
+    copy.close()
+
+
+def test_nightly_task_backs_up_and_emails_problems(tmp_env, monkeypatch):
+    import cron_sync
+    from utils import backup, offline_alert
+    conn, db_path, tmp_path = tmp_env
+    sent = []
+    monkeypatch.setattr(models, "DB_PATH", db_path)
+    monkeypatch.setenv("MASJID_BACKUPS", str(tmp_path / "backups"))
+    monkeypatch.setattr(offline_alert, "send_email", lambda cfg, to, subject, body: sent.append((to, subject, body)))
+
+    class Down:
+        def get(self, *a, **k):
+            return FakeResponse({}, status=503)
+
+    real = aladhan_sync.sync_months
+    source = {"session": Down()}
+    monkeypatch.setattr(aladhan_sync, "sync_months", lambda c, months: real(c, months, **source))
+
+    assert cron_sync.main([]) == 1 and sent == []  # alerts are off by default
+    assert len(os.listdir(tmp_path / "backups" / "daily")) == 1  # backed up although the import failed
+    models.update_row(conn, "settings", 1, {"offline_alert_enabled": 1, "offline_alert_emails": "a@x.org"})
+    offline_alert.save_smtp(db_path, "gmail", "tv@x.org", "p")
+    assert cron_sync.main([]) == 1
+    to, subject, body = sent.pop()
+    assert to == ["a@x.org"] and "needs attention" in subject and "import failed" in body and "503" in body
+
+    source["session"] = FakeAladhan()
+
+    def no_space(*_a):
+        raise OSError("disk full")
+    monkeypatch.setattr(backup, "run", no_space)
+    assert cron_sync.main(["--force"]) == 1
+    assert "disk full" in sent[0][2] and "import failed" not in sent[0][2]
+    assert conn.execute("SELECT COUNT(*) FROM prayer_times").fetchone()[0] > 35  # import still ran

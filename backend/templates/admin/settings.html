@@ -53,7 +53,7 @@
 
     <form method="post" action="{{ url_for('offline_alerts_save') }}" class="card mt-4" id="offline-alerts"><div class="card-header">TV offline alerts</div><div class="card-body">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <p class="small text-muted">Get an email when a TV stops checking in, and another when it is back. Each outage sends one email.</p>
+      <p class="small text-muted">Get an email when a TV stops checking in, and another when it is back. Each outage sends one email. You also get an email if the nightly backup or prayer times import has a problem.</p>
       {% if settings.offline_alert_enabled %}
       {% if alert_check_stale %}<div class="alert alert-warning small py-2">The scheduled check has {{ 'not run for over 2 hours' if settings.offline_alert_checked_at else 'not run yet' }}, so no alerts will be sent. Check the Tasks tab on PythonAnywhere.</div>{% endif %}
       {% if settings.offline_alert_checked_at %}<p class="small {{ 'text-danger' if (settings.offline_alert_status or '').startswith('FAILED') else 'text-muted' }}">Last check {{ settings.offline_alert_checked_at|ago }}: {{ settings.offline_alert_status }}</p>{% endif %}
