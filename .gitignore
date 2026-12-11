@@ -1,0 +1,41 @@
+# Public repo: never commit secrets, databases, signing keys, uploads or built apps.
+# Each subfolder also has its own .gitignore.
+
+# Secrets and signing keys
+secret_key.txt
+smtp.json
+.env
+.env.*
+signing-key/
+keystore.properties
+*.keystore
+*.jks
+
+# Databases and their backups
+*.db
+*.db-*
+*.db.*
+
+# Built apps, archives and logs
+*.apk
+*.aab
+*.zip
+build-log*.txt
+.gradle/
+.kotlin/
+local.properties
+
+# Written on the server when a TV release is published
+backend/static/tv-version.json
+
+# Python
+__pycache__/
+.pytest_cache/
+.venv/
+venv/
+
+# Editors and Windows
+.idea/
+.vscode/
+Thumbs.db
+desktop.ini
