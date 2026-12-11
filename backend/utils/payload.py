@@ -38,6 +38,13 @@ def _hijri_for(date_obj, offset, rows):
     return base
 
 
+def _col(row, name, default):
+    """A column's value, or the default for a database not yet migrated."""
+    if name in row.keys() and row[name] is not None:
+        return row[name]
+    return default
+
+
 def static_url(base_url, folder, filename):
     if not filename:
         return None
@@ -155,6 +162,9 @@ def build_sync_payload(conn, screen, base_url, days_ahead=14, now_utc=None):
             "iqamah_alert_lookahead_days": lookahead,
             "logo_url": static_url(base_url, "branding", settings["logo_filename"]),
             "logo_on_dark_url": static_url(base_url, "branding", settings["logo_on_dark_filename"]),
+            # Big gold countdown in the last N minutes before each Iqamah (0 = off).
+            "iqamah_countdown_minutes": _col(settings, "iqamah_countdown_minutes", 5),
+            "iqamah_countdown_message": _col(settings, "iqamah_countdown_message", ""),
         },
         "screen": {
             "screen_code": screen["screen_code"],
@@ -170,6 +180,10 @@ def build_sync_payload(conn, screen, base_url, days_ahead=14, now_utc=None):
             "orientation": screen["orientation"] if "orientation" in screen.keys() else "landscape",
             "show_flyers": bool(screen["show_flyers"]) if "show_flyers" in screen.keys() else True,
             "times_page_seconds": screen["times_page_seconds"] if "times_page_seconds" in screen.keys() else 30,
+            # Off = no donation QR row on this TV.
+            "show_donations": bool(_col(screen, "show_donations", 1)),
+            # Off = no ticker (welcome message included), no announcement slides or box on this TV.
+            "show_announcements": bool(_col(screen, "show_announcements", 1)),
         },
         "audio": {
             "adhan_chime_url": static_url(base_url, "audio", settings["custom_adhan_chime"]),

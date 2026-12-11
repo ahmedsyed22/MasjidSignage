@@ -21,6 +21,17 @@
       <div class="mb-3"><label class="form-label">Upcoming Iqamah change alerts look ahead</label>
         <div class="input-group" style="max-width:14rem"><input class="form-control" type="number" name="iqamah_alert_lookahead_days" min="0" max="30" value="{{ settings.iqamah_alert_lookahead_days }}"><span class="input-group-text">days</span></div></div>
 
+      <hr class="my-4"><h2 class="h6 text-uppercase text-muted" id="iqamah-countdown">Iqamah countdown</h2>
+      <p class="small text-muted">A big gold countdown (“DHUHR IQAMAH IN 4:32”) on every TV in the last minutes before each Iqamah. The full-screen takeover still runs at Iqamah time.</p>
+      <div class="row g-3 mb-3">
+        <div class="col-md-4"><label class="form-label" for="icm">Show it for the last</label>
+          <div class="input-group"><input class="form-control" type="number" id="icm" name="iqamah_countdown_minutes" min="0" max="30" value="{{ settings.iqamah_countdown_minutes if settings.iqamah_countdown_minutes is not none else 5 }}"><span class="input-group-text">min</span></div>
+          <div class="form-text">Same for every prayer. 0 = off.</div></div>
+        <div class="col-md-8"><label class="form-label" for="icmsg">Message under the countdown</label>
+          <input class="form-control" id="icmsg" name="iqamah_countdown_message" maxlength="120" value="{{ settings.iqamah_countdown_message or '' }}" placeholder="Please silence your phones and straighten the rows">
+          <div class="form-text">Up to 120 characters. Leave blank for no message.</div></div>
+      </div>
+
       <hr class="my-4"><h2 class="h6 text-uppercase text-muted">Takeover length per prayer (minutes)</h2>
       <p class="small text-muted">Blank = use each screen's default duration.</p>
       <div class="row g-2 mb-3">

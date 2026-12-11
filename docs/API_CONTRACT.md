@@ -76,7 +76,9 @@ falling back to the request's remote address).
     "welcome_text": "Indeed, prayer has been decreed upon the believers a decree of specified times. (4:103)",
     "iqamah_alert_lookahead_days": 7,
     "logo_url": "https://user.pythonanywhere.com/masjid/static/uploads/branding/logo_1a2b3c.png",
-    "logo_on_dark_url": "https://user.pythonanywhere.com/masjid/static/uploads/branding/logo_on_dark_1a2b3c.png"
+    "logo_on_dark_url": "https://user.pythonanywhere.com/masjid/static/uploads/branding/logo_on_dark_1a2b3c.png",
+    "iqamah_countdown_minutes": 5,
+    "iqamah_countdown_message": "Please silence your phones and straighten the rows"
   },
 
   "screen": {
@@ -90,7 +92,11 @@ falling back to the request's remote address).
     "iqamah_audio_mode": "chime",
     "volume_percent": 80,
     "force_refresh": false,
-    "orientation": "landscape"
+    "orientation": "landscape",
+    "show_flyers": true,
+    "times_page_seconds": 30,
+    "show_donations": true,
+    "show_announcements": true
   },
 
   "audio": {
@@ -179,6 +185,13 @@ Rules the TV relies on:
 * `screen.orientation` is `landscape`, `portrait_cw` (TV physically turned 90° clockwise) or
   `portrait_ccw`. Onn boxes always output landscape, so the TV app rotates its own drawing and
   switches to a stacked portrait layout. The hidden settings menu is never rotated.
+* `screen.show_donations` (default `true`): `false` hides the donation QR row on that TV.
+  `screen.show_announcements` (default `true`): `false` hides the ticker entirely (the regular
+  ticker message included), announcement slides and the announcement box. With both off the
+  prayer table fills the screen. The server still sends the donation and flyer data.
+* `masjid.iqamah_countdown_minutes` (default `5`, `0` = off) and `masjid.iqamah_countdown_message`
+  (up to 120 chars, may be empty): in the last N minutes before each Iqamah the TV shows a large
+  countdown with the message. TV apps older than 1.5.0 ignore all four fields.
 * Audio URLs are `null` unless an admin uploaded a custom MP3. When `null` the TV uses its
   bundled `res/raw` sounds.
 
@@ -212,6 +225,8 @@ CREATE TABLE settings (                       -- single row, id = 1
   takeover_minutes_isha INTEGER, takeover_minutes_jumuah INTEGER,
   custom_adhan_chime TEXT, custom_adhan_full TEXT, custom_iqamah_chime TEXT,
   logo_filename TEXT, logo_on_dark_filename TEXT,   -- added in v1.1 (models.migrate adds them)
+  iqamah_countdown_minutes INTEGER NOT NULL DEFAULT 5,   -- v1.5: 0 = off
+  iqamah_countdown_message TEXT NOT NULL DEFAULT 'Please silence your phones and straighten the rows',
   updated_at TEXT NOT NULL
 );
 
@@ -238,6 +253,8 @@ CREATE TABLE screens (
   iqamah_audio_mode TEXT NOT NULL DEFAULT 'off' CHECK (iqamah_audio_mode IN ('off','chime')),
   volume_percent INTEGER NOT NULL DEFAULT 80 CHECK (volume_percent BETWEEN 0 AND 100),
   orientation TEXT NOT NULL DEFAULT 'landscape',   -- v1.2: landscape | portrait_cw | portrait_ccw
+  show_flyers INTEGER NOT NULL DEFAULT 1, times_page_seconds INTEGER NOT NULL DEFAULT 30,
+  show_donations INTEGER NOT NULL DEFAULT 1, show_announcements INTEGER NOT NULL DEFAULT 1,   -- v1.5
   created_at TEXT NOT NULL
 );
 

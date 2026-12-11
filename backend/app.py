@@ -337,6 +337,8 @@ def register_admin_routes(app):
             "volume_percent": parse_int(form.get("volume_percent"), 80, 0, 100),
             "orientation": orientation,
             "show_flyers": 1 if form.get("show_flyers") else 0,
+            "show_donations": 1 if form.get("show_donations") else 0,
+            "show_announcements": 1 if form.get("show_announcements") else 0,
             "times_page_seconds": parse_int(form.get("times_page_seconds"), 30, 10, 600),
         }
 
@@ -356,6 +358,7 @@ def register_admin_routes(app):
         defaults = {"enable_iqamah_takeover": 1, "takeover_duration_minutes": 10,
                     "adhan_audio_mode": "off", "iqamah_audio_mode": "off", "volume_percent": 80,
                     "orientation": "landscape", "show_flyers": 1,
+                    "show_donations": 1, "show_announcements": 1,
                     "times_page_seconds": 30}
         form = request.form if request.method == "POST" else defaults
         return render_template("admin/screen_form.html", screen=None, form=form,
@@ -853,6 +856,11 @@ def register_admin_routes(app):
                     "iqamah_alert_lookahead_days": parse_int(request.form.get("iqamah_alert_lookahead_days"), 7, 0, 30),
                     "updated_at": utcnow_iso(),
                 }
+                if "iqamah_countdown_minutes" in request.form:
+                    values["iqamah_countdown_minutes"] = parse_int(
+                        request.form.get("iqamah_countdown_minutes"), 5, 0, 30)
+                    values["iqamah_countdown_message"] = " ".join(
+                        request.form.get("iqamah_countdown_message", "").split())[:120]
                 for key in PRAYERS + ["jumuah"]:
                     raw = request.form.get(f"takeover_minutes_{key}", "").strip()
                     values[f"takeover_minutes_{key}"] = parse_int(raw, 10, 1, 60) if raw else None

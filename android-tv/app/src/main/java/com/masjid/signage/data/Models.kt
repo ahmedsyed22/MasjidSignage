@@ -62,6 +62,9 @@ data class MasjidInfo(
     val name: String = "Masjid",
     val timezone: String = "America/New_York",
     @SerialName("ticker_message") val tickerMessage: String = "",
+    /** Big gold countdown this many minutes before each Iqamah (0 = off). */
+    @SerialName("iqamah_countdown_minutes") val iqamahCountdownMinutes: Int = 5,
+    @SerialName("iqamah_countdown_message") val iqamahCountdownMessage: String = "",
     @SerialName("takeover_message") val takeoverMessage: String = "Please Silence Your Phones & Straighten the Rows",
     @SerialName("welcome_title") val welcomeTitle: String = "Welcome",
     @SerialName("welcome_text") val welcomeText: String = "",
@@ -89,6 +92,10 @@ data class ScreenConfig(
     @SerialName("show_flyers") val showFlyers: Boolean = true,
     /** Portrait with flyers: seconds the prayer-times page shows before the next flyer. */
     @SerialName("times_page_seconds") val timesPageSeconds: Int = 30,
+    /** Off = no donation QR row on this TV. */
+    @SerialName("show_donations") val showDonations: Boolean = true,
+    /** Off = no ticker (including the ticker message), no announcement slides or box. */
+    @SerialName("show_announcements") val showAnnouncements: Boolean = true,
 )
 
 @Serializable
