@@ -714,3 +714,33 @@ def test_announcement_ticker_and_slide_flags(client):
     f = next(x for x in p["flyers"] if x["title"] == "Parking")
     assert f["slide"] is False and f["ticker"] is True
     assert p["masjid"]["ticker_message"].endswith("Parking: Use the back lot this Friday")
+
+
+def test_screen_switches_and_iqamah_countdown(client):
+    c, conn = client
+    token = login(c)
+    s = models.get_screen_by_code(conn, "HALL-01")
+    key = s["api_key"]
+    sync = lambda: c.get("/api/v1/tv/HALL-01/sync", headers={"X-API-Key": key}).get_json()
+    p = sync()
+    assert p["screen"]["show_donations"] is True and p["screen"]["show_announcements"] is True
+    assert p["masjid"]["iqamah_countdown_minutes"] == 5
+    assert p["masjid"]["iqamah_countdown_message"].startswith("Please silence")
+    form = {k: s[k] for k in ("name", "location", "screen_code", "adhan_audio_mode", "iqamah_audio_mode",
+                              "volume_percent", "orientation", "takeover_duration_minutes")}
+    form.update({"csrf_token": token, "times_page_seconds": "30"})  # all three switches off
+    assert c.post(f"/admin/screens/{s['id']}", data=form).status_code == 302
+    p = sync()
+    assert p["screen"]["show_donations"] is False and p["screen"]["show_announcements"] is False
+    assert p["screen"]["show_flyers"] is False
+    page = c.get("/admin").get_data(as_text=True)
+    assert "No QR codes" in page and "No ticker" in page
+    r = c.post("/admin/settings/iqamah-countdown", data={"csrf_token": token, "iqamah_countdown_minutes": "10",
+                                                         "iqamah_countdown_message": "Rows forming now"})
+    assert r.status_code == 302
+    p = sync()
+    assert p["masjid"]["iqamah_countdown_minutes"] == 10 and p["masjid"]["iqamah_countdown_message"] == "Rows forming now"
+    c.post("/admin/settings/iqamah-countdown", data={"csrf_token": token, "iqamah_countdown_minutes": "99",
+                                                     "iqamah_countdown_message": ""})
+    assert sync()["masjid"]["iqamah_countdown_minutes"] == 30
+    assert 'name="iqamah_countdown_minutes"' in c.get("/admin/settings").get_data(as_text=True)

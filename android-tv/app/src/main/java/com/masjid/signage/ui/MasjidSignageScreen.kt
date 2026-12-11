@@ -35,15 +35,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
@@ -57,6 +63,7 @@ import com.masjid.signage.data.IqamahChange
 import com.masjid.signage.data.JumuahShift
 import com.masjid.signage.data.PrayerTime
 import com.masjid.signage.data.SyncPayload
+import com.masjid.signage.domain.Countdown
 import com.masjid.signage.domain.PrayerCalculator
 import com.masjid.signage.ui.theme.MasjidColors
 import kotlinx.coroutines.delay
@@ -89,10 +96,15 @@ fun MasjidSignageScreen(
     // After Isha the table shows tomorrow's times.
     val table by remember(payload) { derivedStateOf { PrayerCalculator.tableDay(payload, nowState.value) } }
     val changes = remember(payload, today) { PrayerCalculator.upcomingChanges(payload, today) }
+    val showQr = payload?.screen?.showDonations ?: true
+    val showAnnouncements = payload?.screen?.showAnnouncements ?: true
     val flyers =
         remember(payload, today) {
-            PrayerCalculator.activeFlyers(payload, today).filter { it.slide } + PrayerCalculator.builtInSlides(payload, today)
+            PrayerCalculator
+                .activeFlyers(payload, today)
+                .filter { it.slide && (showAnnouncements || it.kind != "text") } + PrayerCalculator.builtInSlides(payload, today)
         }
+    val bigCountdown by remember(payload) { derivedStateOf { PrayerCalculator.bigIqamahCountdown(payload, nowState.value) } }
     val highlight by remember(payload) {
         derivedStateOf { PrayerCalculator.highlightKey(payload, nowState.value) }
     }
@@ -116,7 +128,7 @@ fun MasjidSignageScreen(
     val showFlyers = payload?.screen?.showFlyers ?: true
     if (!showFlyers) {
         // Flyers off: the newest text announcement still shows, as a box.
-        val announcement = flyers.filter { it.kind == "text" }.maxByOrNull { it.id }
+        val announcement = if (showAnnouncements) flyers.filter { it.kind == "text" }.maxByOrNull { it.id } else null
         TimesOnlyLayout(outer, portrait, payload, nowState, day, table, highlight, changes, clock24h, online, muted, announcement)
     } else if (portrait) {
         // Portrait: whole-screen pages in turn (prayer times, then each flyer) instead of a split screen.
@@ -141,9 +153,15 @@ fun MasjidSignageScreen(
                     .fillMaxHeight(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                FlyerPanel(Modifier.weight(1f).fillMaxWidth(), payload, flyers, changes, clock24h)
-                DonationRow(Modifier.fillMaxWidth().height(104.dp), payload, compact = true)
-                TickerBox(payload?.masjid?.tickerMessage.orEmpty(), Modifier.fillMaxWidth().height(36.dp))
+                val big = bigCountdown
+                if (big != null) {
+                    // Last minutes before Iqamah: the big countdown takes the flyer's place.
+                    BigIqamahCountdown(Modifier.weight(1f).fillMaxWidth(), big, payload, timeSize = 150.sp)
+                } else {
+                    FlyerPanel(Modifier.weight(1f).fillMaxWidth(), payload, flyers, changes, clock24h)
+                }
+                if (showQr) DonationRow(Modifier.fillMaxWidth().height(104.dp), payload, compact = true)
+                if (showAnnouncements) TickerBox(payload?.masjid?.tickerMessage.orEmpty(), Modifier.fillMaxWidth().height(36.dp))
             }
         }
     }
@@ -170,7 +188,11 @@ private fun TimesOnlyLayout(
     announcement: Flyer? = null,
 ) {
     val ticker = payload?.masjid?.tickerMessage.orEmpty()
+    val showQr = payload?.screen?.showDonations ?: true
+    val showTicker = payload?.screen?.showAnnouncements ?: true
     if (portrait) {
+        // Nothing below the table: the prayer times take the whole screen with the largest text.
+        val full = !showQr && !showTicker
         Column(outer, verticalArrangement = Arrangement.spacedBy(12.dp)) {
             InfoPanel(
                 Modifier.weight(1f).fillMaxWidth(),
@@ -183,12 +205,12 @@ private fun TimesOnlyLayout(
                 clock24h,
                 online,
                 muted,
-                tableTextScale = 1.45f,
+                tableTextScale = if (full) 1.9f else 1.45f,
                 portrait = true,
                 announcement = announcement,
             )
-            DonationRow(Modifier.fillMaxWidth().height(110.dp), payload, compact = true)
-            TickerBox(ticker, Modifier.fillMaxWidth().height(36.dp))
+            if (showQr) DonationRow(Modifier.fillMaxWidth().height(110.dp), payload, compact = true)
+            if (showTicker) TickerBox(ticker, Modifier.fillMaxWidth().height(36.dp))
         }
         return
     }
@@ -201,17 +223,29 @@ private fun TimesOnlyLayout(
                     PrayerCalculator.specialDayLabel(day) ?: day?.hijri?.ifBlank { null } ?: payload?.hijri?.today.orEmpty(),
                     clock24h,
                 )
-                CountdownCard(payload, nowState)
+                val big = PrayerCalculator.bigIqamahCountdown(payload, nowState.value)
+                if (big != null) {
+                    BigIqamahCountdown(Modifier.fillMaxWidth(), big, payload, timeSize = 96.sp)
+                } else {
+                    CountdownCard(payload, nowState)
+                }
                 announcement?.let { AnnouncementBox(it, maxLines = 3) }
                 for (c in changes.take(if (announcement != null) 1 else 2)) UpcomingChangeBox(listOf(c), clock24h, maxLines = 2)
                 Spacer(Modifier.weight(1f))
-                DonationRow(Modifier.fillMaxWidth().height(150.dp), payload)
+                if (showQr) DonationRow(Modifier.fillMaxWidth().height(150.dp), payload)
             }
             Column(Modifier.weight(0.6f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (table != null) {
                     val (tableDay, tomorrow) = table
                     val caption = if (tomorrow) "TOMORROW · " + shortDate(tableDay.date) else null
-                    PrayerTable(tableDay, highlight, clock24h, Modifier.weight(1f), caption, textScale = 1.4f)
+                    PrayerTable(
+                        tableDay,
+                        highlight,
+                        clock24h,
+                        Modifier.weight(1f),
+                        caption,
+                        textScale = if (!showQr && !showTicker) 1.6f else 1.4f,
+                    )
                 } else {
                     Spacer(Modifier.weight(1f))
                 }
@@ -219,7 +253,7 @@ private fun TimesOnlyLayout(
                 if (shifts.isNotEmpty()) JumuahBar(shifts, highlight == "jumuah", clock24h)
             }
         }
-        TickerBox(ticker, Modifier.fillMaxWidth().height(36.dp))
+        if (showTicker) TickerBox(ticker, Modifier.fillMaxWidth().height(36.dp))
     }
 }
 
@@ -250,7 +284,12 @@ private fun InfoPanel(
             Header(payload?.masjid?.name ?: "Masjid", payload?.masjid?.logoOnDarkUrl, online, muted)
             ClockAndDates(nowState, hijri, clock24h)
         }
-        CountdownCard(payload, nowState, if (portrait) 27.sp else 22.sp)
+        val big = if (portrait) PrayerCalculator.bigIqamahCountdown(payload, nowState.value) else null
+        if (big != null) {
+            BigIqamahCountdown(Modifier.fillMaxWidth(), big, payload, timeSize = 120.sp)
+        } else {
+            CountdownCard(payload, nowState, if (portrait) 27.sp else 22.sp)
+        }
         if (table != null) {
             val (tableDay, tomorrow) = table
             val caption = if (tomorrow) "TOMORROW · " + shortDate(tableDay.date) else null
@@ -277,7 +316,26 @@ private fun InfoPanel(
             }
         }
         val shifts = table?.first?.jumuah?.takeIf { it.isNotEmpty() } ?: payload?.jumuah.orEmpty()
-        if (shifts.isNotEmpty()) JumuahBar(shifts, highlight == "jumuah", clock24h, if (portrait) 1.3f else 1f)
+        if (shifts.isNotEmpty()) {
+            JumuahBar(
+                shifts,
+                highlight == "jumuah",
+                clock24h,
+                if (portrait) {
+                    (
+                        if (tableTextScale >
+                            1.6f
+                        ) {
+                            1.5f
+                        } else {
+                            1.3f
+                        }
+                    )
+                } else {
+                    1f
+                },
+            )
+        }
         announcement?.let { AnnouncementBox(it, maxLines = 2) }
         if (showChangeAlert && changes.isNotEmpty()) UpcomingChangeBox(changes, clock24h)
     }
@@ -488,8 +546,13 @@ private fun CountdownCard(
     fontSize: TextUnit = 22.sp,
 ) {
     val now = nowState.value
-    val countdown = PrayerCalculator.ramadanCountdown(payload, now) ?: PrayerCalculator.countdown(payload, now) ?: return
-    val iftar = countdown.event.key == "iftar"
+    // Ramadan countdowns first, then the next Iqamah (the everyday countdown).
+    val countdown =
+        PrayerCalculator.ramadanCountdown(payload, now)
+            ?: PrayerCalculator.iqamahCountdown(payload, now)
+            ?: PrayerCalculator.countdown(payload, now)
+            ?: return
+    val iftar = countdown.event.key == "iftar" || PrayerCalculator.bigIqamahCountdown(payload, now) != null
     Box(
         Modifier
             .fillMaxWidth()
@@ -508,6 +571,64 @@ private fun CountdownCard(
     }
 }
 
+/** "11:47 AM" with a smaller "AM", so big times fit side by side. */
+private fun timeWithSmallSuffix(text: String): AnnotatedString {
+    val space = text.lastIndexOf(' ')
+    if (space < 0 || !(text.endsWith("AM") || text.endsWith("PM"))) return AnnotatedString(text)
+    return buildAnnotatedString {
+        append(text.substring(0, space))
+        withStyle(SpanStyle(fontSize = 0.55.em)) { append(" " + text.substring(space + 1)) }
+    }
+}
+
+/** Last minutes before Iqamah: gold block, "DHUHR IQAMAH IN", a huge m:ss and the admin's message. */
+@Composable
+private fun BigIqamahCountdown(
+    modifier: Modifier,
+    countdown: Countdown,
+    payload: SyncPayload?,
+    timeSize: TextUnit,
+) {
+    val label = if (countdown.event.key == "jumuah") countdown.event.name else "${countdown.event.name} Iqamah"
+    val message = payload?.masjid?.iqamahCountdownMessage.orEmpty()
+    Column(
+        modifier
+            .clip(RoundedCornerShape(18.dp))
+            .background(Brush.verticalGradient(listOf(MasjidColors.Gold, Color(0xFFC9A14A))))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center,
+    ) {
+        Text(
+            "${label.uppercase(Locale.US)} IN",
+            color = MasjidColors.EmeraldDeep,
+            fontSize = (timeSize.value * 0.13f).coerceAtLeast(14f).sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 3.sp,
+            maxLines = 1,
+        )
+        Text(
+            PrayerCalculator.formatMinSec(countdown.remaining),
+            color = MasjidColors.EmeraldDeep,
+            fontSize = timeSize,
+            fontWeight = FontWeight.ExtraBold,
+            lineHeight = timeSize,
+            maxLines = 1,
+        )
+        if (message.isNotBlank()) {
+            Text(
+                message,
+                color = MasjidColors.EmeraldDeep,
+                fontSize = (timeSize.value * 0.14f).coerceAtLeast(15f).sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
 @Composable
 private fun PrayerTable(
     day: DaySchedule,
@@ -518,6 +639,9 @@ private fun PrayerTable(
     textScale: Float = 1f,
 ) {
     val rowSize = (21 * textScale).sp
+    // Large tables give the time columns more room than the names.
+    val nameWeight = if (textScale >= 1.6f) 0.8f else 1.2f
+    val timeWeight = if (textScale >= 1.6f) 1.05f else 1f
     Column(
         modifier
             .fillMaxWidth()
@@ -526,9 +650,9 @@ private fun PrayerTable(
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp)) {
-            HeaderCell(caption ?: "PRAYER", Modifier.weight(1.2f), TextAlign.Start, highlightText = caption != null)
-            HeaderCell("ADHAN", Modifier.weight(1f), TextAlign.End)
-            HeaderCell("IQAMAH", Modifier.weight(1f), TextAlign.End)
+            HeaderCell(caption ?: "PRAYER", Modifier.weight(nameWeight), TextAlign.Start, highlightText = caption != null)
+            HeaderCell("ADHAN", Modifier.weight(timeWeight), TextAlign.End)
+            HeaderCell("IQAMAH", Modifier.weight(timeWeight), TextAlign.End)
         }
         val rows =
             buildList {
@@ -563,31 +687,31 @@ private fun PrayerTable(
                     fontWeight = weight,
                     maxLines = 1,
                     softWrap = false,
-                    modifier = Modifier.weight(1.2f),
+                    modifier = Modifier.weight(nameWeight),
                 )
                 Text(
-                    if (p.adhan.isBlank()) "" else PrayerCalculator.displayTime(p.adhan, clock24h),
+                    if (p.adhan.isBlank()) AnnotatedString("") else timeWithSmallSuffix(PrayerCalculator.displayTime(p.adhan, clock24h)),
                     color = color,
                     fontSize = rowSize,
                     fontWeight = weight,
                     maxLines = 1,
                     softWrap = false,
                     textAlign = TextAlign.End,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(timeWeight),
                 )
                 Text(
                     when {
                         p.key == "sunrise" || p.key == "imsak" -> ""
                         isFridayDhuhr -> "Jumu'ah"
                         else -> PrayerCalculator.displayTime(p.iqamah, clock24h)
-                    },
+                    }.let { timeWithSmallSuffix(it) },
                     color = if (isFridayDhuhr) MasjidColors.TextDim else color,
                     fontSize = if (isFridayDhuhr) (16 * textScale).sp else rowSize,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false,
                     textAlign = TextAlign.End,
-                    modifier = Modifier.weight(1f),
+                    modifier = Modifier.weight(timeWeight),
                 )
             }
         }
@@ -829,7 +953,8 @@ private fun PortraitRotation(
     // -1 = prayer-times page, 0..n-1 = slides.
     var page by remember(ids) { mutableIntStateOf(-1) }
     val countdown = PrayerCalculator.countdown(payload, nowState.value)
-    val prayerSoon = countdown != null && countdown.remaining.toMinutes() < PORTRAIT_HOLD_MINUTES
+    val holdMinutes = maxOf(PORTRAIT_HOLD_MINUTES, (payload?.masjid?.iqamahCountdownMinutes ?: 0).toLong())
+    val prayerSoon = countdown != null && countdown.remaining.toMinutes() < holdMinutes
     val showing = if (prayerSoon || slides.isEmpty()) -1 else page.coerceIn(-1, slides.size - 1)
     if (slides.isNotEmpty() && !prayerSoon) {
         LaunchedEffect(ids, page) {
@@ -877,7 +1002,7 @@ private fun SlimClockBar(
 ) {
     val now = nowState.value
     val time = now.format(DateTimeFormatter.ofPattern(if (clock24h) "HH:mm" else "h:mm a", Locale.US))
-    val countdown = PrayerCalculator.countdown(payload, now)
+    val countdown = PrayerCalculator.iqamahCountdown(payload, now) ?: PrayerCalculator.countdown(payload, now)
     Row(
         Modifier
             .fillMaxWidth()

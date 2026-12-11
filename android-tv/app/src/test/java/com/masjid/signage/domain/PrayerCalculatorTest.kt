@@ -198,4 +198,23 @@ class PrayerCalculatorTest {
         assertEquals(2, PrayerCalculator.ramadanWeek(ramadanPayload, LocalDate.parse("2026-12-03")).size)
         assertTrue(PrayerCalculator.builtInSlides(payload, LocalDate.parse("2026-12-03")).isEmpty())
     }
+
+    @Test
+    fun everydayCountdownTargetsTheNextIqamah() {
+        val c = PrayerCalculator.iqamahCountdown(payload, at("2026-12-03", "12:00"))!!
+        assertEquals("dhuhr", c.event.key)
+        assertTrue(c.text.startsWith("Dhuhr Iqamah in 1h 30m"))
+        // After Isha Iqamah it counts to tomorrow's Fajr Iqamah.
+        assertEquals("fajr", PrayerCalculator.iqamahCountdown(payload, at("2026-12-03", "20:00"))!!.event.key)
+    }
+
+    @Test
+    fun bigCountdownOnlyInTheLastMinutes() {
+        assertNull(PrayerCalculator.bigIqamahCountdown(payload, at("2026-12-03", "13:20")))
+        val big = PrayerCalculator.bigIqamahCountdown(payload, at("2026-12-03", "13:26"))!!
+        assertEquals("dhuhr", big.event.key)
+        assertEquals("4:00", PrayerCalculator.formatMinSec(big.remaining))
+        val off = payload.copy(masjid = payload.masjid.copy(iqamahCountdownMinutes = 0))
+        assertNull(PrayerCalculator.bigIqamahCountdown(off, at("2026-12-03", "13:26")))
+    }
 }

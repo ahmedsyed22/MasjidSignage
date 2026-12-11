@@ -128,6 +128,43 @@ object PrayerCalculator {
     }
 
     /**
+     * Countdown to the next Iqamah (the Jumu'ah khutbah on Fridays): "Dhuhr Iqamah in 1h 28m".
+     * This is the everyday countdown; sunrise and Adhan times are not counted down to.
+     */
+    fun iqamahCountdown(
+        payload: SyncPayload?,
+        now: ZonedDateTime,
+    ): Countdown? {
+        val zone = zoneOf(payload)
+        val today = now.withZoneSameInstant(zone).toLocalDate()
+        for (offset in 0L..1L) {
+            val day = dayFor(payload, today.plusDays(offset)) ?: continue
+            val next = eventsFor(day, zone).firstOrNull { it.type == EventType.IQAMAH && it.time.isAfter(now) } ?: continue
+            val remaining = Duration.between(now, next.time)
+            val label = if (next.key == "jumuah") next.name else "${next.name} Iqamah"
+            return Countdown(next, remaining, "$label in ${formatDuration(remaining)}")
+        }
+        return null
+    }
+
+    /** The next Iqamah when it is within the admin's "big countdown" minutes (0 = off), else null. */
+    fun bigIqamahCountdown(
+        payload: SyncPayload?,
+        now: ZonedDateTime,
+    ): Countdown? {
+        val minutes = payload?.masjid?.iqamahCountdownMinutes ?: 0
+        if (minutes <= 0) return null
+        val c = iqamahCountdown(payload, now) ?: return null
+        return if (c.remaining <= Duration.ofMinutes(minutes.toLong())) c else null
+    }
+
+    /** "4:32" for the big countdown. */
+    fun formatMinSec(d: Duration): String {
+        val s = d.seconds.coerceAtLeast(0)
+        return "%d:%02d".format(s / 60, s % 60)
+    }
+
+    /**
      * Ramadan countdowns that replace the normal one: "Iftar in …" in the last
      * [IFTAR_COUNTDOWN_MINUTES] before Maghrib, "Taraweeh in …" between Isha Iqamah and
      * Taraweeh, and "Suhoor ends (Imsak) in …" from midnight until Imsak.

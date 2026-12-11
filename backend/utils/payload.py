@@ -149,6 +149,9 @@ def build_sync_payload(conn, screen, base_url, days_ahead=14, now_utc=None):
             "name": settings["masjid_name"],
             "timezone": settings["timezone"],
             "ticker_message": ticker_text(settings["ticker_message"], flyers),
+            # Big gold countdown this many minutes before each Iqamah (0 = off), with this message.
+            "iqamah_countdown_minutes": settings["iqamah_countdown_minutes"] if "iqamah_countdown_minutes" in settings.keys() else 5,
+            "iqamah_countdown_message": settings["iqamah_countdown_message"] if "iqamah_countdown_message" in settings.keys() else "",
             "takeover_message": settings["takeover_message"],
             "welcome_title": settings["welcome_title"],
             "welcome_text": settings["welcome_text"],
@@ -170,6 +173,8 @@ def build_sync_payload(conn, screen, base_url, days_ahead=14, now_utc=None):
             "orientation": screen["orientation"] if "orientation" in screen.keys() else "landscape",
             "show_flyers": bool(screen["show_flyers"]) if "show_flyers" in screen.keys() else True,
             "times_page_seconds": screen["times_page_seconds"] if "times_page_seconds" in screen.keys() else 30,
+            "show_donations": bool(screen["show_donations"]) if "show_donations" in screen.keys() else True,
+            "show_announcements": bool(screen["show_announcements"]) if "show_announcements" in screen.keys() else True,
         },
         "audio": {
             "adhan_chime_url": static_url(base_url, "audio", settings["custom_adhan_chime"]),

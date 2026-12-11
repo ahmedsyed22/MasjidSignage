@@ -33,11 +33,20 @@
       </div>
 
       <hr class="my-4">
-      <h2 class="h6 text-uppercase text-muted">Flyers</h2>
+      <h2 class="h6 text-uppercase text-muted">What this TV shows</h2>
       <div class="form-check form-switch mb-1">
         <input class="form-check-input" type="checkbox" role="switch" id="sfl" name="show_flyers" value="1" {{ 'checked' if form.show_flyers }}>
         <label class="form-check-label" for="sfl">Show the flyer slideshow on this TV</label></div>
-      <div class="form-text mb-2">Turn off to give the whole screen to the prayer times (bigger text). Donation QR codes and the ticker stay.</div>
+      <div class="form-text mb-2">Portrait: prayer times and flyers take turns full screen. Off = prayer times only.</div>
+      <div class="form-check form-switch mb-1">
+        <input class="form-check-input" type="checkbox" role="switch" id="sdn" name="show_donations" value="1" {{ 'checked' if form.show_donations }}>
+        <label class="form-check-label" for="sdn">Show the donation QR codes</label></div>
+      <div class="form-text mb-2">Off = the QR row is removed and the prayer times grow to fill the space.</div>
+      <div class="form-check form-switch mb-1">
+        <input class="form-check-input" type="checkbox" role="switch" id="san" name="show_announcements" value="1" {{ 'checked' if form.show_announcements }}>
+        <label class="form-check-label" for="san">Show announcements and the ticker</label></div>
+      <div class="form-text mb-2">Off = no scrolling ticker (including the regular ticker message), no announcement slides or box on this TV.</div>
+      <div class="form-text mb-3 text-success">With all three off, the prayer times fill the whole screen with the largest text.</div>
       <div class="row g-2 align-items-center mb-1">
         <div class="col-auto"><label class="form-label mb-0" for="tps">Portrait: show the prayer times page for</label></div>
         <div class="col-auto"><input class="form-control" style="width:6rem" type="number" min="10" max="600" id="tps" name="times_page_seconds" value="{{ form.times_page_seconds or 30 }}"></div>

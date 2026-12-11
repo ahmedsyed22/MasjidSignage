@@ -67,6 +67,8 @@ CREATE TABLE IF NOT EXISTS settings (
   taraweeh_time TEXT,
   taraweeh_nights TEXT NOT NULL DEFAULT '',
   eid_times TEXT NOT NULL DEFAULT '',
+  iqamah_countdown_minutes INTEGER NOT NULL DEFAULT 5,
+  iqamah_countdown_message TEXT NOT NULL DEFAULT 'Please silence your phones and straighten the rows',
   updated_at TEXT NOT NULL
 );
 
@@ -103,6 +105,8 @@ CREATE TABLE IF NOT EXISTS screens (
   orientation TEXT NOT NULL DEFAULT 'landscape',
   show_flyers INTEGER NOT NULL DEFAULT 1,
   times_page_seconds INTEGER NOT NULL DEFAULT 30,
+  show_donations INTEGER NOT NULL DEFAULT 1,
+  show_announcements INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL
 );
 
@@ -212,6 +216,10 @@ ADDED_COLUMNS = [
     ("settings", "taraweeh_time", "TEXT"),
     ("settings", "taraweeh_nights", "TEXT NOT NULL DEFAULT ''"),
     ("settings", "eid_times", "TEXT NOT NULL DEFAULT ''"),
+    ("screens", "show_donations", "INTEGER NOT NULL DEFAULT 1"),
+    ("screens", "show_announcements", "INTEGER NOT NULL DEFAULT 1"),
+    ("settings", "iqamah_countdown_minutes", "INTEGER NOT NULL DEFAULT 5"),
+    ("settings", "iqamah_countdown_message", "TEXT NOT NULL DEFAULT 'Please silence your phones and straighten the rows'"),
     ("flyers", "show_slide", "INTEGER NOT NULL DEFAULT 1"),
     ("flyers", "show_ticker", "INTEGER NOT NULL DEFAULT 0"),
 ]
@@ -279,8 +287,9 @@ def create_screen(conn, name, location, screen_code, **opts):
     cur = conn.execute(
         """INSERT INTO screens (name, location, screen_code, api_key, pairing_pin,
                enable_iqamah_takeover, takeover_duration_minutes, adhan_audio_mode,
-               iqamah_audio_mode, volume_percent, orientation, show_flyers, times_page_seconds, created_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               iqamah_audio_mode, volume_percent, orientation, show_flyers, times_page_seconds,
+            show_donations, show_announcements, created_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             name,
             location,
@@ -295,6 +304,8 @@ def create_screen(conn, name, location, screen_code, **opts):
             opts.get("orientation", "landscape"),
             int(opts.get("show_flyers", 1)),
             int(opts.get("times_page_seconds", 30)),
+            int(opts.get("show_donations", 1)),
+            int(opts.get("show_announcements", 1)),
             utcnow_iso(),
         ),
     )
