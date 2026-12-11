@@ -56,7 +56,7 @@
 <div class="row g-4">
   <div class="col-lg-7">
     <div class="card h-100">
-      <div class="card-header">Today · {{ today.strftime('%A, %B %-d') }}{% if today_day and today_day.hijri %} · {{ today_day.hijri }}{% endif %}</div>
+      <div class="card-header">Today · {{ today.strftime('%A, %B') }} {{ today.day }}{% if today_day and today_day.hijri %} · {{ today_day.hijri }}{% endif %}</div>
       {% if today_day %}
       <table class="table mb-0">
         <thead class="table-light"><tr><th>Prayer</th><th>Adhan</th><th>Iqamah</th></tr></thead>

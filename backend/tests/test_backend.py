@@ -305,8 +305,8 @@ def test_admin_crud_end_to_end(client):
                content_type="multipart/form-data")
     assert r.status_code == 302
     flyer = conn.execute("SELECT * FROM flyers WHERE title='Family Night'").fetchone()
-    saved = Image.open(os.path.join(app_module.FLYER_DIR, flyer["image_filename"]))
-    assert max(saved.size) == 1920 and flyer["file_hash"]
+    with Image.open(os.path.join(app_module.FLYER_DIR, flyer["image_filename"])) as saved:
+        assert max(saved.size) == 1920 and flyer["file_hash"]
 
     # expired flyer is hidden
     c.post("/admin/flyers", data={"csrf_token": token, "kind": "text", "title": "Old", "text_body": "Gone",
