@@ -22,7 +22,8 @@ Repo: https://github.com/ahmedsyed22/MasjidSignage (public — never commit secr
 - Earlier features: Ramadan mode (Settings → Ramadan: start date, 29/30 days, Imsak minutes, Taraweeh time + special nights, Eid times; Iftar/Taraweeh/Imsak countdowns, 7-day timetable slide, Eid slide), announcements = text flyers with "Where it shows" (slide / ticker), Flyers on / Times only per TV, portrait full-screen rotation with editable prayer-times page seconds, donation QR codes (Apple Pay/G Pay, Venmo, Cash App, PayPal), website widget.
 - TV offline email alerts are built and tested but **not deployed** (Settings → TV offline alerts; `check_offline_tvs.py` + `utils/offline_alert.py`). After deploying: check the scheduled task, Ahmed enters the mailbox app password, send a test email. The TV boxes stay on overnight, so no quiet hours.
 - Built on 2026-12-11, **not deployed**: sign-in limit (8 wrong tries per network address, then 15 minutes' wait), password change signs out other devices, prayer time checks (wrong order or missing days refused, jumps over 15 minutes flagged), nightly database backup, and an email to the alert recipients when the nightly task has a problem.
-- Planned for TV app 1.5.2: a 404/401 that is not the signage app's own JSON error must not erase a TV's pairing (`SyncRepository.sync`); TV unit tests on GitHub; crash reports.
+- TV app 1.5.2 (versionCode 8): text flyers shrink to fit their slide; Announcement box shrinks before cutting off.
+- Planned for TV app 1.5.3: a 404/401 that is not the signage app's own JSON error must not erase a TV's pairing (`SyncRepository.sync`); TV unit tests on GitHub; crash reports.
 - Ideas discussed but not built: admin roles (Owner / Editor / Flyers-only), Hijri ±1 day adjustment, congregation phone web app.
 
 ## Working agreement with Ahmed

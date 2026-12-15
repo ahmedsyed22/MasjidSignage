@@ -9,6 +9,7 @@ import androidx.compose.foundation.basicMarquee
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -39,19 +40,27 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.TextMeasurer
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.tv.material3.LocalTextStyle
 import androidx.tv.material3.Text
 import coil.compose.AsyncImage
 import coil.compose.SubcomposeAsyncImage
@@ -66,13 +75,13 @@ import com.masjid.signage.data.SyncPayload
 import com.masjid.signage.domain.Countdown
 import com.masjid.signage.domain.PrayerCalculator
 import com.masjid.signage.ui.theme.MasjidColors
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.StateFlow
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import kotlin.random.Random
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.StateFlow
 
 /**
  * 10-foot layout. Landscape (960x540 dp at 1080p): left ~42% clock, dates and prayer table;
@@ -793,26 +802,64 @@ private fun AnnouncementBox(
             .padding(horizontal = 14.dp, vertical = 8.dp),
     ) {
         Text("ANNOUNCEMENT", color = MasjidColors.Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-        Text(
-            flyer.title,
-            color = Color.White,
-            fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
-        val body = flyer.text.orEmpty()
-        if (body.isNotBlank()) {
-            Text(
-                body,
-                color = MasjidColors.Cream,
-                fontSize = 15.sp,
-                maxLines = maxLines,
-                overflow = TextOverflow.Ellipsis,
-                lineHeight = 19.sp,
-            )
+        // Longer titles and texts shrink a little (to about 3/4 size) before they are cut off.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val measurer = rememberTextMeasurer()
+            val density = LocalDensity.current
+            val base = LocalTextStyle.current
+            val width = constraints.maxWidth
+            val body = flyer.text.orEmpty()
+            val titleScale =
+                remember(flyer.title, width, density, base) {
+                    linesFitScale(measurer, density, flyer.title, width, 1) { announcementTitleStyle(base, it) }
+                }
+            val bodyScale =
+                remember(body, width, maxLines, density, base) {
+                    linesFitScale(measurer, density, body, width, maxLines) { announcementBodyStyle(base, it) }
+                }
+            Column {
+                Text(flyer.title, style = announcementTitleStyle(base, titleScale), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (body.isNotBlank()) {
+                    Text(body, style = announcementBodyStyle(base, bodyScale), maxLines = maxLines, overflow = TextOverflow.Ellipsis)
+                }
+            }
         }
     }
+}
+
+private fun announcementTitleStyle(
+    base: TextStyle,
+    scale: Float,
+) = base.merge(TextStyle(color = Color.White, fontSize = 18.sp * scale, fontWeight = FontWeight.Bold))
+
+private fun announcementBodyStyle(
+    base: TextStyle,
+    scale: Float,
+) = base.merge(TextStyle(color = MasjidColors.Cream, fontSize = 15.sp * scale, lineHeight = 19.sp * scale))
+
+/** Largest scale between 0.75 and 1 at which [text] fits in [maxLines] lines of [width] px (0.75 if it never does). */
+private fun linesFitScale(
+    measurer: TextMeasurer,
+    density: Density,
+    text: String,
+    width: Int,
+    maxLines: Int,
+    style: (Float) -> TextStyle,
+): Float {
+    if (text.isBlank() || width <= 0 || width == Constraints.Infinity) return 1f
+
+    fun fits(scale: Float): Boolean {
+        val r = measurer.measure(text, style(scale), constraints = Constraints(maxWidth = width), density = density)
+        return r.lineCount <= maxLines && !r.didOverflowWidth
+    }
+    if (fits(1f)) return 1f
+    var lo = 0.75f
+    var hi = 1f
+    repeat(6) {
+        val mid = (lo + hi) / 2
+        if (fits(mid)) lo = mid else hi = mid
+    }
+    return lo
 }
 
 @Composable
@@ -1143,31 +1190,105 @@ private fun ordinal(n: Int) =
         else -> "${n}th"
     }
 
+/**
+ * Title and text of a text flyer. Short flyers keep the normal size; longer ones shrink
+ * (title, text, gaps and padding together) until the whole message fits the slide.
+ */
 @Composable
 private fun TextFlyer(
     title: String,
     text: String,
 ) {
-    Column(
-        Modifier
-            .fillMaxSize()
-            .padding(40.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(
-            title,
-            color = MasjidColors.Gold,
-            fontSize = 38.sp,
-            fontWeight = FontWeight.Bold,
-            textAlign = TextAlign.Center,
-            lineHeight = 44.sp,
-        )
-        if (text.isNotBlank()) {
-            Spacer(Modifier.height(18.dp))
-            Text(text, color = MasjidColors.Cream, fontSize = 26.sp, textAlign = TextAlign.Center, lineHeight = 34.sp)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val base = LocalTextStyle.current
+        val boxW = constraints.maxWidth
+        val boxH = constraints.maxHeight
+        val scale =
+            remember(title, text, boxW, boxH, density, base) {
+                textFlyerScale(measurer, density, base, title, text, boxW, boxH)
+            }
+        val titleStyle = textFlyerTitleStyle(base, scale)
+        val bodyStyle = textFlyerBodyStyle(base, scale)
+        Column(
+            Modifier
+                .fillMaxSize()
+                .padding(textFlyerPadding(scale)),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+            Text(title, style = titleStyle, overflow = TextOverflow.Ellipsis)
+            if (text.isNotBlank()) {
+                Spacer(Modifier.height(18.dp * scale))
+                Text(text, style = bodyStyle, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
+}
+
+private const val TEXT_FLYER_MIN_SCALE = 0.3f
+
+private fun textFlyerTitleStyle(
+    base: TextStyle,
+    scale: Float,
+) = base.merge(
+    TextStyle(
+        color = MasjidColors.Gold,
+        fontSize = 38.sp * scale,
+        lineHeight = 44.sp * scale,
+        fontWeight = FontWeight.Bold,
+        textAlign = TextAlign.Center,
+    ),
+)
+
+private fun textFlyerBodyStyle(
+    base: TextStyle,
+    scale: Float,
+) = base.merge(
+    TextStyle(
+        color = MasjidColors.Cream,
+        fontSize = 26.sp * scale,
+        lineHeight = 34.sp * scale,
+        textAlign = TextAlign.Center,
+    ),
+)
+
+private fun textFlyerPadding(scale: Float): Dp = (40.dp * scale).coerceAtLeast(14.dp)
+
+/** Largest scale (at most 1, the normal size) at which the title and text fit a [boxW] x [boxH] px slide. */
+private fun textFlyerScale(
+    measurer: TextMeasurer,
+    density: Density,
+    base: TextStyle,
+    title: String,
+    text: String,
+    boxW: Int,
+    boxH: Int,
+): Float {
+    if (boxW <= 0 || boxH <= 0 || boxW == Constraints.Infinity || boxH == Constraints.Infinity) return 1f
+
+    fun fits(scale: Float): Boolean {
+        val pad = with(density) { textFlyerPadding(scale).roundToPx() }
+        val width = (boxW - 2 * pad).coerceAtLeast(1)
+        val room = boxH - 2 * pad
+        var used =
+            measurer.measure(title, textFlyerTitleStyle(base, scale), constraints = Constraints(maxWidth = width), density = density).size.height
+        if (text.isNotBlank()) {
+            used += with(density) { (18.dp * scale).roundToPx() }
+            used +=
+                measurer.measure(text, textFlyerBodyStyle(base, scale), constraints = Constraints(maxWidth = width), density = density).size.height
+        }
+        return used <= room
+    }
+    if (fits(1f)) return 1f
+    var lo = TEXT_FLYER_MIN_SCALE
+    var hi = 1f
+    repeat(10) {
+        val mid = (lo + hi) / 2
+        if (fits(mid)) lo = mid else hi = mid
+    }
+    return lo
 }
 
 @Composable
