@@ -80,6 +80,7 @@ CREATE TABLE IF NOT EXISTS settings (
   offline_alert_minutes INTEGER NOT NULL DEFAULT 30,
   offline_alert_checked_at TEXT,
   offline_alert_status TEXT,
+  crash_reports_enabled INTEGER NOT NULL DEFAULT 0,
   updated_at TEXT NOT NULL
 );
 
@@ -119,6 +120,9 @@ CREATE TABLE IF NOT EXISTS screens (
   show_donations INTEGER NOT NULL DEFAULT 1,
   show_announcements INTEGER NOT NULL DEFAULT 1,
   offline_alert_sent_at TEXT,
+  last_crash_at TEXT,
+  last_crash_report TEXT,
+  crash_count INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 );
 
@@ -241,6 +245,10 @@ ADDED_COLUMNS = [
     ("settings", "offline_alert_status", "TEXT"),
     ("screens", "offline_alert_sent_at", "TEXT"),
     ("admin_users", "session_version", "INTEGER NOT NULL DEFAULT 0"),
+    ("settings", "crash_reports_enabled", "INTEGER NOT NULL DEFAULT 0"),
+    ("screens", "last_crash_at", "TEXT"),
+    ("screens", "last_crash_report", "TEXT"),
+    ("screens", "crash_count", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 

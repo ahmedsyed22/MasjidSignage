@@ -27,3 +27,6 @@ body { background: #f4f6f5; }
 .orient-preview[data-o="portrait_cw"] .orient-screen { transform: rotate(90deg); }
 .orient-preview[data-o="portrait_ccw"] .orient-screen { transform: rotate(-90deg); }
 .qr-mini { width: 72px; height: 72px; image-rendering: pixelated; border: 1px solid #dee2e6; border-radius: .35rem; }
+tr:has(+ .crash-row) > td { border-bottom: 0; }
+.crash-report { max-height: 16rem; overflow: auto; font-size: .75rem; background: #f8f9fa; border: 1px solid #dee2e6;
+  border-radius: .35rem; padding: .5rem .75rem; margin-bottom: .25rem; white-space: pre-wrap; word-break: break-word; }
