@@ -76,6 +76,7 @@ class SyncRepository(
             .callTimeout(90, TimeUnit.SECONDS)
             .build()
 
+    private val crashLog = CrashLog(context.filesDir)
     private val payloadFile = File(context.filesDir, "sync_payload.json")
     private val audioDir = File(context.filesDir, "audio").apply { mkdirs() }
 
@@ -131,10 +132,11 @@ class SyncRepository(
         withContext(Dispatchers.IO) {
             val started = System.currentTimeMillis()
             try {
+                val crash = crashLog.read()
                 val heartbeat =
                     json.encodeToString(
                         Heartbeat.serializer(),
-                        Heartbeat(BuildConfig.VERSION_NAME, localIpAddress()),
+                        Heartbeat(BuildConfig.VERSION_NAME, localIpAddress(), crash?.at, crash?.text),
                     )
                 val request =
                     Request
@@ -145,7 +147,7 @@ class SyncRepository(
                         .build()
                 client.newCall(request).execute().use { resp ->
                     val text = resp.body?.string().orEmpty()
-                    if (resp.code == 401 || resp.code == 404) {
+                    if (PairingCheck.isUnpairResponse(resp.code, text)) {
                         settings.clearApiKey()
                         _status.update {
                             it.copy(
@@ -157,6 +159,7 @@ class SyncRepository(
                     }
                     if (!resp.isSuccessful) throw IOException("Server returned HTTP ${resp.code}")
 
+                    if (crash != null) crashLog.markSent()
                     val fresh = json.decodeFromString<SyncPayload>(text)
                     if (fresh.screen.forceRefresh) clearCaches()
                     writeAtomically(payloadFile, text)

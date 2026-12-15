@@ -1,0 +1,31 @@
+name: TV app
+
+on:
+  push:
+    paths:
+      - "android-tv/**"
+      - ".github/workflows/tv-app.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: android-tv
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v5
+      # Compiles the app and runs the unit tests, like build-apk.bat on the PC.
+      # The APK is not kept: release APKs are built and signed on the PC only.
+      - run: ./gradlew --no-daemon testReleaseUnitTest assembleRelease
