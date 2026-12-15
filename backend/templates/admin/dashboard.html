@@ -46,7 +46,7 @@
         <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('screen_edit', screen_id=s.id) }}">Manage</a></td>
       </tr>
       {% if settings.crash_reports_enabled and s.last_crash_at %}
-      <tr class="crash-row"><td colspan="10" class="pt-0">
+      <tr class="crash-row"><td colspan="10" class="pt-0"><div class="crash-inner">
         <div class="d-flex flex-wrap align-items-center gap-2">
           <span class="badge text-bg-danger"><i class="bi bi-bug me-1"></i>App crashed {{ s.last_crash_at|ago }}{% if s.crash_count > 1 %} · {{ s.crash_count }} times since cleared{% endif %}</span>
           <span class="small text-muted">It reopened by itself.</span>
@@ -57,7 +57,7 @@
         </div>
         <div class="collapse mt-2" id="crash-{{ s.id }}"><pre class="crash-report">{{ s.last_crash_report }}</pre>
           <div class="small text-muted">Send this text to whoever maintains the TV app.</div></div>
-      </td></tr>
+      </div></td></tr>
       {% endif %}
     {% else %}
       <tr><td colspan="10" class="text-center text-muted py-4">No screens yet. Add one for each TV.</td></tr>
