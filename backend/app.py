@@ -45,6 +45,7 @@ SECRET_FILE = os.path.join(BASE_DIR, "secret_key.txt")
 ONLINE_WINDOW_MINUTES = 12          # TVs poll every 5 minutes
 MAX_PAIR_FAILURES = 10
 MAX_FLYER_EDGE = 1920
+MAX_CRASH_REPORT = 8000             # characters kept of a TV crash report
 AUDIO_KINDS = {
     "adhan_chime": ("custom_adhan_chime", "Adhan chime"),
     "adhan_full": ("custom_adhan_full", "Full Adhan"),
@@ -156,6 +157,17 @@ def parse_date_field(value):
     if not value:
         return None
     return date.fromisoformat(value).isoformat()
+
+
+def parse_crash_time(value):
+    """The TV's crash time as UTC ISO 8601, or now when it is missing or not a valid time."""
+    try:
+        when = datetime.fromisoformat(str(value or "").strip().replace("Z", "+00:00"))
+        if when.tzinfo is None:
+            raise ValueError
+        return when.astimezone(timezone.utc).replace(microsecond=0).isoformat().replace("+00:00", "Z")
+    except ValueError:
+        return utcnow_iso()
 
 
 def is_online(last_seen):
@@ -406,6 +418,14 @@ def register_admin_routes(app):
         db().commit()
         flash(f"{screen['name']}: " + ("flyers back on." if show else "flyers off, prayer times fill the screen.")
               + " The TV changes within 5 minutes.", "success")
+        return redirect(url_for("dashboard"))
+
+    @app.route("/admin/screens/<int:screen_id>/clear-crash", methods=["POST"])
+    @login_required
+    def screen_clear_crash(screen_id):
+        screen = get_screen(db(), screen_id) or abort(404)
+        update_row(db(), "screens", screen_id, {"last_crash_at": None, "last_crash_report": None, "crash_count": 0})
+        flash(f"{screen['name']}: crash report cleared.", "success")
         return redirect(url_for("dashboard"))
 
     @app.route("/admin/screens/refresh-all", methods=["POST"])
@@ -949,6 +969,14 @@ def register_admin_routes(app):
                 flash(f"Test email failed: {offline_alert.explain(exc)}.", "danger")
         return back
 
+    @app.route("/admin/settings/crash-reports", methods=["POST"])
+    @login_required
+    def crash_reports_save():
+        enabled = 1 if request.form.get("crash_reports_enabled") else 0
+        update_row(db(), "settings", 1, {"crash_reports_enabled": enabled})
+        flash("TV crash reports are " + ("shown on the Screens page." if enabled else "hidden."), "success")
+        return redirect(url_for("masjid_settings") + "#crash-reports")
+
     @app.route("/admin/settings/iqamah-countdown", methods=["POST"])
     @login_required
     def iqamah_countdown_save():
@@ -1172,10 +1200,16 @@ def register_api_routes(app):
         days_ahead = parse_int(request.args.get("days_ahead"), 14, 1, 45)
 
         payload = build_sync_payload(conn, screen, base_url(), days_ahead=days_ahead)
-        update_row(conn, "screens", screen["id"], {
-            "last_seen": utcnow_iso(), "app_version": app_version, "ip_address": ip_address,
-            "force_refresh": 0,
-        })
+        seen = {"last_seen": utcnow_iso(), "app_version": app_version, "ip_address": ip_address,
+                "force_refresh": 0}
+        crash_report = str(body.get("crash_report") or "").strip()
+        if crash_report:  # TV app 1.5.3+: the last crash, sent once after it happens
+            seen.update({
+                "last_crash_at": parse_crash_time(body.get("crash_at")),
+                "last_crash_report": crash_report[:MAX_CRASH_REPORT],
+                "crash_count": (screen["crash_count"] or 0) + 1,
+            })
+        update_row(conn, "screens", screen["id"], seen)
         response = jsonify(payload)
         response.headers["Cache-Control"] = "no-store"
         return response

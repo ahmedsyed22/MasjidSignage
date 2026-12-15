@@ -79,6 +79,13 @@
       </div>
     </div></form>
 
+    <form method="post" action="{{ url_for('crash_reports_save') }}" class="card mt-4" id="crash-reports"><div class="card-header">TV crash reports</div><div class="card-body">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <p class="small text-muted">If the TV app crashes, it reopens by itself and sends the error with its next check-in (TV app 1.5.3 and newer). Switch this on to see those reports on the Screens page, so you know about a problem before anyone at the masjid does.</p>
+      <div class="form-check form-switch mb-3"><input class="form-check-input" type="checkbox" role="switch" id="cr-on" name="crash_reports_enabled" value="1" {{ 'checked' if settings.crash_reports_enabled }}><label class="form-check-label" for="cr-on">Show TV crash reports on the Screens page</label></div>
+      <button class="btn btn-masjid">Save crash reports</button>
+    </div></form>
+
     <form method="post" action="{{ url_for('ramadan_save') }}" class="card mt-4" id="ramadan"><div class="card-header">Ramadan</div><div class="card-body">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <p class="small text-muted">During Ramadan the TVs add <b>Suhoor ends (Imsak)</b> and <b>Taraweeh</b> rows, count down to Iftar in the last 90 minutes before Maghrib, show the day number, a 7-day Imsak/Iftar slide, and the Eid prayer times from day 27.</p>

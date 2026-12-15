@@ -1117,3 +1117,72 @@ def test_nightly_task_backs_up_and_emails_problems(tmp_env, monkeypatch):
     assert cron_sync.main(["--force"]) == 1
     assert "disk full" in sent[0][2] and "import failed" not in sent[0][2]
     assert conn.execute("SELECT COUNT(*) FROM prayer_times").fetchone()[0] > 35  # import still ran
+
+
+def test_unpair_error_messages_stay_the_same(client):
+    # TV app 1.5.3+ only forgets its pairing on exactly these JSON errors (PairingCheck.kt).
+    c, conn = client
+    screen = models.get_screen_by_code(conn, "HALL-01")
+    r = c.post("/api/v1/tv/NOPE/sync", headers={"X-API-Key": screen["api_key"]}, json={})
+    assert r.status_code == 404 and r.get_json() == {"error": "unknown screen code"}
+    r = c.post("/api/v1/tv/HALL-01/sync", headers={"X-API-Key": "wrong"}, json={})
+    assert r.status_code == 401 and r.get_json() == {"error": "invalid API key"}
+
+
+def test_crash_reports(client):
+    c, conn = client
+    token = login(c)
+    key = models.get_screen_by_code(conn, "HALL-01")["api_key"]
+
+    def sync(body):
+        r = c.post("/api/v1/tv/HALL-01/sync", headers={"X-API-Key": key}, json=body)
+        assert r.status_code == 200
+        return models.get_screen_by_code(conn, "HALL-01")
+
+    # an ordinary check-in records nothing
+    row = sync({"app_version": "1.5.3"})
+    assert row["last_crash_at"] is None and row["crash_count"] == 0
+
+    row = sync({"app_version": "1.5.3", "crash_at": "2026-12-15T03:12:45Z",
+                "crash_report": "App 1.5.3 · thread main\njava.lang.IllegalStateException: boom\n" + "x" * 20000})
+    assert row["last_crash_at"] == "2026-12-15T03:12:45Z" and row["crash_count"] == 1
+    assert row["last_crash_report"].startswith("App 1.5.3") and len(row["last_crash_report"]) == 8000
+
+    # later check-ins without a report keep it; a bad time falls back to now
+    assert sync({})["crash_count"] == 1
+    row = sync({"crash_at": "yesterday", "crash_report": "second"})
+    assert row["crash_count"] == 2 and row["last_crash_report"] == "second"
+    assert row["last_crash_at"].endswith("Z") and row["last_crash_at"] > "2026-12-15T03:12:45Z"
+
+    # hidden on the Screens page until switched on (default off, so a deploy changes nothing)
+    assert models.get_settings(conn)["crash_reports_enabled"] == 0
+    assert b"App crashed" not in c.get("/admin").data
+    assert b"TV crash reports" in c.get("/admin/settings").data
+    r = c.post("/admin/settings/crash-reports", data={"csrf_token": token, "crash_reports_enabled": "1"})
+    assert r.status_code == 302 and models.get_settings(conn)["crash_reports_enabled"] == 1
+    html = c.get("/admin").get_data(as_text=True)
+    assert "App crashed" in html and "2 times since cleared" in html and "second" in html
+
+    # the setting does not change what the TVs get
+    before = c.post("/api/v1/tv/HALL-01/sync", headers={"X-API-Key": key}, json={}).get_json()["config_hash"]
+    c.post("/admin/settings/crash-reports", data={"csrf_token": token})
+    after = c.post("/api/v1/tv/HALL-01/sync", headers={"X-API-Key": key}, json={}).get_json()["config_hash"]
+    assert before == after
+
+    screen_id = models.get_screen_by_code(conn, "HALL-01")["id"]
+    assert c.post(f"/admin/screens/{screen_id}/clear-crash", data={"csrf_token": token}).status_code == 302
+    row = models.get_screen_by_code(conn, "HALL-01")
+    assert row["last_crash_at"] is None and row["last_crash_report"] is None and row["crash_count"] == 0
+    # CSRF is required
+    assert c.post(f"/admin/screens/{screen_id}/clear-crash").status_code == 400
+
+
+def test_migrate_adds_crash_columns(tmp_path):
+    conn = models.get_connection(str(tmp_path / "old.db"))
+    conn.executescript("CREATE TABLE screens (id INTEGER PRIMARY KEY, name TEXT);"
+                       "CREATE TABLE settings (id INTEGER PRIMARY KEY, masjid_name TEXT);")
+    models.migrate(conn)
+    screen_cols = {r["name"] for r in conn.execute("PRAGMA table_info(screens)")}
+    settings_cols = {r["name"] for r in conn.execute("PRAGMA table_info(settings)")}
+    assert {"last_crash_at", "last_crash_report", "crash_count"} <= screen_cols
+    assert "crash_reports_enabled" in settings_cols

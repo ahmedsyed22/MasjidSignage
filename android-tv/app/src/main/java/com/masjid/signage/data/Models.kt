@@ -185,6 +185,9 @@ data class PairResponse(
 data class Heartbeat(
     @SerialName("app_version") val appVersion: String,
     @SerialName("ip_address") val ipAddress: String,
+    /** Last crash since the previous successful sync (left out when there was none). */
+    @SerialName("crash_at") val crashAt: String? = null,
+    @SerialName("crash_report") val crashReport: String? = null,
 )
 
 @Serializable

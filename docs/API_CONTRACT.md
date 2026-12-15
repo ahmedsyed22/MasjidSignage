@@ -59,6 +59,20 @@ Request body (heartbeat telemetry, all optional):
 The server stores `last_seen` (UTC), `app_version`, and `ip_address` (the reported LAN IP,
 falling back to the request's remote address).
 
+TV app 1.5.3+ also sends its last crash, once, after it happens (the fields are left out otherwise):
+
+```json
+{ "crash_at": "2026-12-15T03:12:45Z", "crash_report": "App 1.5.3 · thread main\njava.lang…" }
+```
+
+The server keeps the newest report on the screen (`last_crash_at`, `last_crash_report` cut to
+8000 characters, `crash_count`). The Screens page shows it only when Settings → TV crash reports
+is on. The TV deletes its copy after a `200`.
+
+Errors: `404 {"error": "unknown screen code"}` and `401 {"error": "invalid API key"}`. TV app 1.5.3+
+forgets its pairing **only** on these exact JSON bodies; any other 401/404 (for example an HTML
+error page while the web app reloads) is treated as a temporary failure. Keep these messages.
+
 ### Response `200`
 
 ```json
