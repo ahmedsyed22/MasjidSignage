@@ -1186,3 +1186,67 @@ def test_migrate_adds_crash_columns(tmp_path):
     settings_cols = {r["name"] for r in conn.execute("PRAGMA table_info(settings)")}
     assert {"last_crash_at", "last_crash_report", "crash_count"} <= screen_cols
     assert "crash_reports_enabled" in settings_cols
+
+
+def test_display_theme(client):
+    from utils import themes
+    c, conn = client
+    token = login(c)
+    key = models.get_screen_by_code(conn, "HALL-01")["api_key"]
+
+    def tv_theme():
+        r = c.post("/api/v1/tv/HALL-01/sync", headers={"X-API-Key": key}, json={})
+        assert r.status_code == 200
+        return r.get_json()
+
+    # default is today's Emerald look, with every colour role filled in
+    p = tv_theme()
+    assert p["theme"]["id"] == "emerald" and p["theme"]["dark"] is True
+    assert set(p["theme"]["colors"]) == set(themes.ROLES)
+    assert p["theme"]["colors"]["accent"] == "#E6C36A"
+    for t in themes.THEMES.values():
+        assert set(t["colors"]) == set(themes.ROLES)
+        assert all(len(v) in (7, 9) and v.startswith("#") for v in t["colors"].values())
+    hash_before = p["config_hash"]
+
+    # masjid-wide theme on the Settings page
+    assert b"TV colour theme" in c.get("/admin/settings").data
+    r = c.post("/admin/settings/theme", data={"csrf_token": token, "display_theme": "navy"})
+    assert r.status_code == 302 and models.get_settings(conn)["display_theme"] == "navy"
+    p = tv_theme()
+    assert p["theme"]["id"] == "navy" and p["config_hash"] != hash_before
+    # unknown theme refused; CSRF required
+    c.post("/admin/settings/theme", data={"csrf_token": token, "display_theme": "neon"})
+    assert models.get_settings(conn)["display_theme"] == "navy"
+    assert c.post("/admin/settings/theme", data={"display_theme": "teal"}).status_code == 400
+
+    # per-screen override on Screens → Manage, blank = use the masjid theme
+    screen = models.get_screen_by_code(conn, "HALL-01")
+    form = {k: screen[k] for k in ("name", "location", "screen_code", "takeover_duration_minutes",
+                                   "adhan_audio_mode", "iqamah_audio_mode", "volume_percent", "orientation",
+                                   "times_page_seconds")}
+    form.update(csrf_token=token, show_flyers="1", display_theme="light")
+    page = c.get(f"/admin/screens/{screen['id']}").get_data(as_text=True)
+    assert "Use the masjid theme (Midnight Navy &amp; Gold)" in page
+    assert c.post(f"/admin/screens/{screen['id']}", data=form).status_code == 302
+    p = tv_theme()
+    assert p["theme"]["id"] == "light" and p["theme"]["dark"] is False
+    form["display_theme"] = ""
+    c.post(f"/admin/screens/{screen['id']}", data=form)
+    assert tv_theme()["theme"]["id"] == "navy"
+    form["display_theme"] = "neon"
+    c.post(f"/admin/screens/{screen['id']}", data=form)
+    assert models.get_screen_by_code(conn, "HALL-01")["display_theme"] == ""
+
+    # a stale value in the database falls back to Emerald
+    assert themes.resolve("gone", "also-gone") == "emerald"
+    assert themes.resolve("navy", "") == "navy" and themes.resolve("navy", "teal") == "teal"
+
+
+def test_migrate_adds_theme_columns(tmp_path):
+    conn = models.get_connection(str(tmp_path / "old.db"))
+    conn.executescript("CREATE TABLE screens (id INTEGER PRIMARY KEY, name TEXT);"
+                       "CREATE TABLE settings (id INTEGER PRIMARY KEY, masjid_name TEXT);")
+    models.migrate(conn)
+    assert "display_theme" in {r["name"] for r in conn.execute("PRAGMA table_info(screens)")}
+    assert "display_theme" in {r["name"] for r in conn.execute("PRAGMA table_info(settings)")}

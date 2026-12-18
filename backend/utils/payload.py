@@ -9,7 +9,7 @@ from models import (
     PRAYERS, get_aladhan_settings, list_donation_methods, get_prayer_rows, get_settings, list_jumuah,
     list_overrides, list_rules,
 )
-from utils import ramadan
+from utils import ramadan, themes
 from utils.prayer_engine import IqamahEngine, build_day, detect_upcoming_changes
 
 SCHEMA_VERSION = 1
@@ -159,6 +159,10 @@ def build_sync_payload(conn, screen, base_url, days_ahead=14, now_utc=None):
             "logo_url": static_url(base_url, "branding", settings["logo_filename"]),
             "logo_on_dark_url": static_url(base_url, "branding", settings["logo_on_dark_filename"]),
         },
+        # Colours for this screen (its own theme, else the masjid's). Older TV apps ignore it.
+        "theme": themes.payload_theme(
+            settings["display_theme"] if "display_theme" in settings.keys() else None,
+            screen["display_theme"] if "display_theme" in screen.keys() else None),
         "screen": {
             "screen_code": screen["screen_code"],
             "name": screen["name"],

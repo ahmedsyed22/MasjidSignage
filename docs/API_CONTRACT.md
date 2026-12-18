@@ -95,6 +95,19 @@ error page while the web app reloads) is treated as a temporary failure. Keep th
     "iqamah_countdown_message": "Please silence your phones and straighten the rows"
   },
 
+  "theme": {
+    "id": "emerald",
+    "name": "Emerald & Gold",
+    "dark": true,
+    "colors": {
+      "bg_top": "#0B4A36", "bg_middle": "#062E22", "bg_bottom": "#041F17", "bg_deepest": "#020F0B",
+      "chip": "#146C50", "on_chip": "#FFFFFF", "accent": "#E6C36A", "accent_deep": "#C9A14A",
+      "accent_soft": "#40E6C36A", "on_accent": "#041F17", "text": "#F6F1E3", "text_strong": "#FFFFFF",
+      "text_dim": "#B9D3C8", "warning": "#FFB74D", "warning_soft": "#33FFB74D", "danger": "#EF7B7B",
+      "panel": "#26000000", "qr_label": "#041F17"
+    }
+  },
+
   "screen": {
     "screen_code": "HALL-01",
     "name": "Main Prayer Hall",
@@ -206,6 +219,12 @@ Rules the TV relies on:
 * `masjid.iqamah_countdown_minutes` (default `5`, `0` = off) and `masjid.iqamah_countdown_message`
   (up to 120 chars, may be empty): in the last N minutes before each Iqamah the TV shows a large
   countdown with the message. TV apps older than 1.5.0 ignore all four fields.
+* `theme` (v1.6.0): the screen's colour theme, its own (`screens.display_theme`) or else the masjid's
+  (`settings.display_theme`), default `emerald` (the original look). `colors` maps each role in
+  `backend/utils/themes.py` to `#RRGGBB` or `#AARRGGBB` (alpha first). The TV keeps the Emerald value
+  for any role that is missing or unreadable, so new themes need no new TV app. `dark: false` (Daylight)
+  makes the TV use `logo_url` instead of `logo_on_dark_url`. QR cards stay black on white in every theme.
+  TV apps older than 1.6.0 ignore it.
 * Audio URLs are `null` unless an admin uploaded a custom MP3. When `null` the TV uses its
   bundled `res/raw` sounds.
 
@@ -243,6 +262,7 @@ CREATE TABLE settings (                       -- single row, id = 1
   iqamah_countdown_message TEXT NOT NULL DEFAULT 'Please silence your phones and straighten the rows',
   offline_alert_enabled INTEGER NOT NULL DEFAULT 0, offline_alert_emails TEXT NOT NULL DEFAULT '',   -- server only, not in the payload
   offline_alert_minutes INTEGER NOT NULL DEFAULT 30, offline_alert_checked_at TEXT, offline_alert_status TEXT,
+  display_theme TEXT NOT NULL DEFAULT 'emerald',   -- v1.6: key in utils/themes.py
   updated_at TEXT NOT NULL
 );
 
@@ -272,6 +292,7 @@ CREATE TABLE screens (
   show_flyers INTEGER NOT NULL DEFAULT 1, times_page_seconds INTEGER NOT NULL DEFAULT 30,
   show_donations INTEGER NOT NULL DEFAULT 1, show_announcements INTEGER NOT NULL DEFAULT 1,   -- v1.5
   offline_alert_sent_at TEXT,                 -- set while an outage has been emailed; not in the payload
+  display_theme TEXT NOT NULL DEFAULT '',     -- v1.6: '' = use the masjid theme
   created_at TEXT NOT NULL
 );
 

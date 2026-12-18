@@ -18,8 +18,8 @@ android {
         applicationId = "com.masjid.signage"
         minSdk = 26
         targetSdk = 34
-        versionCode = 9
-        versionName = "1.5.3"
+        versionCode = 10
+        versionName = "1.6.0"
     }
 
     signingConfigs {
