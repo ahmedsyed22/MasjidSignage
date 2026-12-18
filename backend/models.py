@@ -81,6 +81,7 @@ CREATE TABLE IF NOT EXISTS settings (
   offline_alert_checked_at TEXT,
   offline_alert_status TEXT,
   crash_reports_enabled INTEGER NOT NULL DEFAULT 0,
+  display_theme TEXT NOT NULL DEFAULT 'emerald',
   updated_at TEXT NOT NULL
 );
 
@@ -123,6 +124,7 @@ CREATE TABLE IF NOT EXISTS screens (
   last_crash_at TEXT,
   last_crash_report TEXT,
   crash_count INTEGER NOT NULL DEFAULT 0,
+  display_theme TEXT NOT NULL DEFAULT '',
   created_at TEXT NOT NULL
 );
 
@@ -249,6 +251,8 @@ ADDED_COLUMNS = [
     ("screens", "last_crash_at", "TEXT"),
     ("screens", "last_crash_report", "TEXT"),
     ("screens", "crash_count", "INTEGER NOT NULL DEFAULT 0"),
+    ("settings", "display_theme", "TEXT NOT NULL DEFAULT 'emerald'"),
+    ("screens", "display_theme", "TEXT NOT NULL DEFAULT ''"),
 ]
 
 

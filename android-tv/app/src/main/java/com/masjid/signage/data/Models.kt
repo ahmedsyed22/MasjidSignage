@@ -24,6 +24,18 @@ data class SyncPayload(
     @SerialName("app_update") val appUpdate: AppUpdate? = null,
     /** Ramadan summary (null when Ramadan mode is off). Per-day details are on each DaySchedule. */
     val ramadan: RamadanInfo? = null,
+    /** Colour theme for this screen (null from servers before 1.6.0: Emerald). */
+    val theme: ThemeInfo? = null,
+)
+
+/** A colour theme: role name ("accent", "bg_top"...) to "#RRGGBB" or "#AARRGGBB". */
+@Serializable
+data class ThemeInfo(
+    val id: String = "emerald",
+    val name: String = "",
+    /** false for light themes: dark text, and the normal (not white) logo. */
+    val dark: Boolean = true,
+    val colors: Map<String, String> = emptyMap(),
 )
 
 @Serializable

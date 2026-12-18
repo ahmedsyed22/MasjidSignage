@@ -23,7 +23,8 @@ Repo: https://github.com/ahmedsyed22/MasjidSignage (public — never commit secr
 - TV offline email alerts are live but **not set up or confirmed yet** (Settings → TV offline alerts; `check_offline_tvs.py` + `utils/offline_alert.py`). Still to do: Ahmed enters the mailbox app password and sends a test email. The TV boxes stay on overnight, so no quiet hours.
 - Also live since 2026-12-11: sign-in limit (8 wrong tries per network address, then 15 minutes' wait), password change signs out other devices, prayer time checks (wrong order or missing days refused, jumps over 15 minutes flagged), nightly database backup, and an email to the alert recipients when the nightly task has a problem.
 - TV app 1.5.2 (versionCode 8): text flyers shrink to fit their slide; Announcement box shrinks before cutting off.
-- Planned for TV app 1.5.3: a 404/401 that is not the signage app's own JSON error must not erase a TV's pairing (`SyncRepository.sync`); TV unit tests on GitHub; crash reports.
+- TV app 1.5.3 (versionCode 9, PR #2, merged): pairing kept through non-signage 401/404s, crash reports (Settings switch, default off), TV unit tests on GitHub Actions ("TV app" workflow).
+- TV app 1.6.0 (versionCode 10, PR open; not built, deployed or published): colour themes (Settings → TV colour theme, per-screen override on Screens → Manage; payload `theme` carries the colours, palettes in `backend/utils/themes.py`, default Emerald = old look); portrait: bigger countdown bar, table header labels, "TOMORROW" caption on its own line, next-prayer row ×1.05; portrait text flyers grow up to 2.4× to fill 88% of the slide. Previews: project files `previews/v1.6-*`.
 - Ideas discussed but not built: admin roles (Owner / Editor / Flyers-only), Hijri ±1 day adjustment, congregation phone web app.
 
 ## Working agreement with Ahmed

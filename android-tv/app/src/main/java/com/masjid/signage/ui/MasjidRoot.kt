@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,6 +27,8 @@ import androidx.tv.material3.Text
 import com.masjid.signage.MainViewModel
 import com.masjid.signage.TakeoverState
 import com.masjid.signage.ui.theme.MasjidColors
+import com.masjid.signage.ui.theme.MasjidPalette
+import com.masjid.signage.ui.theme.themedLogo
 
 @Composable
 fun MasjidRoot(vm: MainViewModel) {
@@ -36,6 +39,8 @@ fun MasjidRoot(vm: MainViewModel) {
     val status by vm.syncStatus.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
     val pairing by vm.pairing.collectAsStateWithLifecycle()
+    val palette = remember(payload?.theme) { MasjidPalette.from(payload?.theme) }
+    SideEffect { MasjidColors.apply(palette) }
 
     Box(Modifier.fillMaxSize().background(MasjidColors.Background)) {
         val cfg = config
@@ -84,7 +89,7 @@ fun MasjidRoot(vm: MainViewModel) {
                                 message =
                                     payload?.masjid?.takeoverMessage
                                         ?: "Please Silence Your Phones & Straighten the Rows",
-                                logoUrl = payload?.masjid?.logoOnDarkUrl,
+                                logoUrl = payload?.masjid.themedLogo(),
                                 clock24h = cfg.clock24h,
                                 portrait = portrait,
                             )

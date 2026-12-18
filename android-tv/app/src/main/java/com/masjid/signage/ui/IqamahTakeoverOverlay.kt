@@ -59,7 +59,7 @@ fun IqamahTakeoverOverlay(
             .fillMaxSize()
             .background(
                 Brush.radialGradient(
-                    listOf(MasjidColors.Emerald, MasjidColors.EmeraldDeep, Color(0xFF020F0B)),
+                    listOf(MasjidColors.BgTop, MasjidColors.BgBottom, MasjidColors.BgDeepest),
                 ),
             ),
         contentAlignment = Alignment.Center,
@@ -86,7 +86,7 @@ fun IqamahTakeoverOverlay(
             Spacer(Modifier.height(24.dp))
             Text(
                 message,
-                color = Color.White,
+                color = MasjidColors.Strong,
                 fontSize = if (portrait) 28.sp else 32.sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
@@ -100,7 +100,7 @@ fun IqamahTakeoverOverlay(
                     .fillMaxWidth(if (portrait) 0.75f else 0.45f)
                     .height(8.dp)
                     .clip(RoundedCornerShape(4.dp))
-                    .background(Color(0x33FFFFFF)),
+                    .background(if (MasjidColors.IsDark) Color(0x33FFFFFF) else Color(0x220A241B)),
             ) {
                 Box(
                     Modifier
@@ -134,20 +134,20 @@ private fun SilentPhoneIcon(modifier: Modifier) {
         val left = (w - phoneW) / 2
         val top = (h - phoneH) / 2
         drawRoundRect(
-            color = Color.White,
+            color = MasjidColors.Strong,
             topLeft = Offset(left, top),
             size = Size(phoneW, phoneH),
             cornerRadius = CornerRadius(w * 0.06f),
             style = Stroke(width = stroke),
         )
         drawLine(
-            Color.White,
+            MasjidColors.Strong,
             Offset(left + phoneW * 0.35f, top + phoneH * 0.10f),
             Offset(left + phoneW * 0.65f, top + phoneH * 0.10f),
             strokeWidth = stroke * 0.7f,
             cap = StrokeCap.Round,
         )
-        drawCircle(Color.White, radius = stroke * 0.75f, center = Offset(w / 2, top + phoneH * 0.88f))
+        drawCircle(MasjidColors.Strong, radius = stroke * 0.75f, center = Offset(w / 2, top + phoneH * 0.88f))
         val red = Color(0xFFE53935)
         drawCircle(red, radius = w * 0.47f, center = Offset(w / 2, h / 2), style = Stroke(width = stroke * 1.3f))
         drawLine(

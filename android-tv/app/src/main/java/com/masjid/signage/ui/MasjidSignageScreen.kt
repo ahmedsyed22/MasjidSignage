@@ -75,6 +75,7 @@ import com.masjid.signage.data.SyncPayload
 import com.masjid.signage.domain.Countdown
 import com.masjid.signage.domain.PrayerCalculator
 import com.masjid.signage.ui.theme.MasjidColors
+import com.masjid.signage.ui.theme.themedLogo
 import java.time.LocalDate
 import java.time.ZonedDateTime
 import java.time.format.DateTimeFormatter
@@ -226,7 +227,7 @@ private fun TimesOnlyLayout(
     Column(outer, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(22.dp)) {
             Column(Modifier.weight(0.4f).fillMaxHeight(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Header(payload?.masjid?.name ?: "Masjid", payload?.masjid?.logoOnDarkUrl, online, muted)
+                Header(payload?.masjid?.name ?: "Masjid", payload?.masjid.themedLogo(), online, muted)
                 ClockAndDates(
                     nowState,
                     PrayerCalculator.specialDayLabel(day) ?: day?.hijri?.ifBlank { null } ?: payload?.hijri?.today.orEmpty(),
@@ -288,21 +289,22 @@ private fun InfoPanel(
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (portrait) {
             // Portrait: name, dates and clock share one block so the table gets the height.
-            PortraitTop(payload?.masjid?.name ?: "Masjid", payload?.masjid?.logoOnDarkUrl, online, muted, nowState, hijri, clock24h)
+            PortraitTop(payload?.masjid?.name ?: "Masjid", payload?.masjid.themedLogo(), online, muted, nowState, hijri, clock24h)
         } else {
-            Header(payload?.masjid?.name ?: "Masjid", payload?.masjid?.logoOnDarkUrl, online, muted)
+            Header(payload?.masjid?.name ?: "Masjid", payload?.masjid.themedLogo(), online, muted)
             ClockAndDates(nowState, hijri, clock24h)
         }
         val big = if (portrait) PrayerCalculator.bigIqamahCountdown(payload, nowState.value) else null
         if (big != null) {
             BigIqamahCountdown(Modifier.fillMaxWidth(), big, payload, timeSize = 120.sp)
         } else {
-            CountdownCard(payload, nowState, if (portrait) 27.sp else 22.sp)
+            // Portrait: bigger, so it reads from the back of the room (34 when the table fills the screen).
+            CountdownCard(payload, nowState, if (!portrait) 22.sp else if (tableTextScale >= 1.7f) 34.sp else 31.sp)
         }
         if (table != null) {
             val (tableDay, tomorrow) = table
             val caption = if (tomorrow) "TOMORROW · " + shortDate(tableDay.date) else null
-            PrayerTable(tableDay, highlight, clock24h, Modifier.weight(1f), caption, tableTextScale)
+            PrayerTable(tableDay, highlight, clock24h, Modifier.weight(1f), caption, tableTextScale, bigHeader = portrait)
         } else {
             Box(
                 Modifier
@@ -369,7 +371,7 @@ private fun FlyerPanel(
             flyers = flyers,
             welcomeTitle = payload?.masjid?.welcomeTitle.orEmpty(),
             welcomeText = payload?.masjid?.welcomeText.orEmpty(),
-            logoUrl = payload?.masjid?.logoOnDarkUrl,
+            logoUrl = payload?.masjid.themedLogo(),
             changes = changes,
             clock24h = clock24h,
             compact = compact,
@@ -416,7 +418,7 @@ private fun DonationRow(
                 ) {
                     Text(
                         m.label,
-                        color = MasjidColors.EmeraldDeep,
+                        color = MasjidColors.QrLabel,
                         fontSize = if (compact) 10.sp else 12.sp,
                         fontWeight = FontWeight.Bold,
                         // Two lines so "Apple Pay / G Pay" fits in narrow cards.
@@ -509,7 +511,7 @@ private fun PortraitTop(
             }
         }
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(main, color = Color.White, fontSize = 64.sp, fontWeight = FontWeight.Bold, lineHeight = 66.sp)
+            Text(main, color = MasjidColors.Strong, fontSize = 64.sp, fontWeight = FontWeight.Bold, lineHeight = 66.sp)
             if (ampm.isNotEmpty()) {
                 Text(ampm, color = MasjidColors.TextDim, fontSize = 22.sp, modifier = Modifier.padding(bottom = 10.dp))
             }
@@ -530,7 +532,7 @@ private fun ClockAndDates(
     val gregorian = now.format(DateTimeFormatter.ofPattern("EEEE, MMMM d, yyyy", Locale.US))
     Column {
         Row(verticalAlignment = Alignment.Bottom) {
-            Text(main, color = Color.White, fontSize = 56.sp, fontWeight = FontWeight.Bold, lineHeight = 58.sp)
+            Text(main, color = MasjidColors.Strong, fontSize = 56.sp, fontWeight = FontWeight.Bold, lineHeight = 58.sp)
             Text(seconds, color = MasjidColors.TextDim, fontSize = 26.sp, modifier = Modifier.padding(bottom = 8.dp))
             if (ampm.isNotEmpty()) {
                 Text(ampm, color = MasjidColors.TextDim, fontSize = 20.sp, modifier = Modifier.padding(bottom = 9.dp))
@@ -566,12 +568,12 @@ private fun CountdownCard(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .background(if (iftar) MasjidColors.Gold else MasjidColors.EmeraldLight)
+            .background(if (iftar) MasjidColors.Gold else MasjidColors.Chip)
             .padding(horizontal = 16.dp, vertical = 8.dp),
     ) {
         Text(
             countdown.text,
-            color = if (iftar) MasjidColors.EmeraldDeep else Color.White,
+            color = if (iftar) MasjidColors.OnAccent else MasjidColors.OnChip,
             fontSize = fontSize,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -603,14 +605,14 @@ private fun BigIqamahCountdown(
     Column(
         modifier
             .clip(RoundedCornerShape(18.dp))
-            .background(Brush.verticalGradient(listOf(MasjidColors.Gold, Color(0xFFC9A14A))))
+            .background(Brush.verticalGradient(listOf(MasjidColors.Gold, MasjidColors.GoldDeep)))
             .padding(horizontal = 16.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Text(
             "${label.uppercase(Locale.US)} IN",
-            color = MasjidColors.EmeraldDeep,
+            color = MasjidColors.OnAccent,
             fontSize = (timeSize.value * 0.13f).coerceAtLeast(14f).sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 3.sp,
@@ -618,7 +620,7 @@ private fun BigIqamahCountdown(
         )
         Text(
             PrayerCalculator.formatMinSec(countdown.remaining),
-            color = MasjidColors.EmeraldDeep,
+            color = MasjidColors.OnAccent,
             fontSize = timeSize,
             fontWeight = FontWeight.ExtraBold,
             lineHeight = timeSize,
@@ -627,7 +629,7 @@ private fun BigIqamahCountdown(
         if (message.isNotBlank()) {
             Text(
                 message,
-                color = MasjidColors.EmeraldDeep,
+                color = MasjidColors.OnAccent,
                 fontSize = (timeSize.value * 0.14f).coerceAtLeast(15f).sp,
                 fontWeight = FontWeight.SemiBold,
                 textAlign = TextAlign.Center,
@@ -646,8 +648,13 @@ private fun PrayerTable(
     modifier: Modifier,
     caption: String? = null,
     textScale: Float = 1f,
+    /** Portrait: header labels grow with the table, the "TOMORROW" caption gets its own line, next prayer row 5% bigger. */
+    bigHeader: Boolean = false,
 ) {
     val rowSize = (21 * textScale).sp
+    val headerSize = if (bigHeader) (9 * textScale).sp else 11.sp
+    // 1.05x is the most that still fits "11:51 AM" at 1.8x.
+    val activeSize = if (bigHeader) (21 * 1.05f * textScale).sp else rowSize
     // Large tables: about equal columns, so "Maghrib" and "Sunrise" are not clipped at 1.8x
     // (portrait 446 dp row: name ~154 dp for a ~140 dp word, times ~146 dp for ~135 dp).
     val nameWeight = if (textScale >= 1.6f) 1.05f else 1.2f
@@ -659,10 +666,24 @@ private fun PrayerTable(
             .background(MasjidColors.Panel)
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
+        if (bigHeader && caption != null) {
+            Text(
+                caption,
+                color = MasjidColors.Amber,
+                fontSize = headerSize,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(start = 10.dp, end = 10.dp, top = 4.dp),
+            )
+        }
         Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 2.dp)) {
-            HeaderCell(caption ?: "PRAYER", Modifier.weight(nameWeight), TextAlign.Start, highlightText = caption != null)
-            HeaderCell("ADHAN", Modifier.weight(timeWeight), TextAlign.End)
-            HeaderCell("IQAMAH", Modifier.weight(timeWeight), TextAlign.End)
+            val captionInHeader = caption != null && !bigHeader
+            HeaderCell(if (captionInHeader) caption.orEmpty() else "PRAYER", Modifier.weight(nameWeight), TextAlign.Start, captionInHeader, headerSize, bigHeader)
+            HeaderCell("ADHAN", Modifier.weight(timeWeight), TextAlign.End, fontSize = headerSize, bold = bigHeader)
+            HeaderCell("IQAMAH", Modifier.weight(timeWeight), TextAlign.End, fontSize = headerSize, bold = bigHeader)
         }
         val rows =
             buildList {
@@ -688,12 +709,13 @@ private fun PrayerTable(
                     ).padding(horizontal = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                val color = if (active) Color.White else MasjidColors.Cream
+                val color = if (active) MasjidColors.Strong else MasjidColors.Cream
                 val weight = if (active) FontWeight.Bold else FontWeight.Medium
+                val size = if (active) activeSize else rowSize
                 Text(
                     p.name,
                     color = if (active || extra) MasjidColors.Gold else color,
-                    fontSize = rowSize,
+                    fontSize = size,
                     fontWeight = weight,
                     maxLines = 1,
                     softWrap = false,
@@ -702,7 +724,7 @@ private fun PrayerTable(
                 Text(
                     if (p.adhan.isBlank()) AnnotatedString("") else timeWithSmallSuffix(PrayerCalculator.displayTime(p.adhan, clock24h)),
                     color = color,
-                    fontSize = rowSize,
+                    fontSize = size,
                     fontWeight = weight,
                     maxLines = 1,
                     softWrap = false,
@@ -716,7 +738,7 @@ private fun PrayerTable(
                         else -> PrayerCalculator.displayTime(p.iqamah, clock24h)
                     }.let { timeWithSmallSuffix(it) },
                     color = if (isFridayDhuhr) MasjidColors.TextDim else color,
-                    fontSize = if (isFridayDhuhr) (16 * textScale).sp else rowSize,
+                    fontSize = if (isFridayDhuhr) (16 * textScale).sp else size,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1,
                     softWrap = false,
@@ -734,12 +756,14 @@ private fun HeaderCell(
     modifier: Modifier,
     align: TextAlign,
     highlightText: Boolean = false,
+    fontSize: TextUnit = 11.sp,
+    bold: Boolean = false,
 ) {
     Text(
         text,
         color = if (highlightText) MasjidColors.Amber else MasjidColors.TextDim,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontSize = fontSize,
+        fontWeight = if (bold) FontWeight.Bold else FontWeight.SemiBold,
         letterSpacing = 1.5.sp,
         textAlign = align,
         modifier = modifier,
@@ -775,7 +799,7 @@ private fun JumuahBar(
             Column {
                 Text(
                     PrayerCalculator.displayTime(s.khutbah, clock24h),
-                    color = Color.White,
+                    color = MasjidColors.Strong,
                     fontSize = (21 * textScale).sp,
                     fontWeight = FontWeight.Bold,
                 )
@@ -830,7 +854,7 @@ private fun AnnouncementBox(
 private fun announcementTitleStyle(
     base: TextStyle,
     scale: Float,
-) = base.merge(TextStyle(color = Color.White, fontSize = 18.sp * scale, fontWeight = FontWeight.Bold))
+) = base.merge(TextStyle(color = MasjidColors.Strong, fontSize = 18.sp * scale, fontWeight = FontWeight.Bold))
 
 private fun announcementBodyStyle(
     base: TextStyle,
@@ -895,7 +919,7 @@ private fun UpcomingChangeBox(
         )
         Text(
             alertText(change, clock24h),
-            color = Color.White,
+            color = MasjidColors.Strong,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = maxLines,
@@ -950,7 +974,10 @@ private fun SlideContent(
     clock24h: Boolean,
     compact: Boolean,
     payload: SyncPayload? = null,
+    /** Portrait full-screen slide: short text flyers grow to fill it. */
+    growText: Boolean = false,
 ) {
+    val maxScale = if (growText) TEXT_FLYER_MAX_GROW else 1f
     if (flyer.kind == "ramadan_week") {
         RamadanWeekSlide(payload, clock24h, compact)
     } else if (flyer.kind == "eid") {
@@ -965,10 +992,10 @@ private fun SlideContent(
             contentDescription = flyer.title,
             contentScale = ContentScale.Fit,
             modifier = Modifier.fillMaxSize(),
-            error = { TextFlyer(flyer.title, flyer.text ?: "") },
+            error = { TextFlyer(flyer.title, flyer.text ?: "", maxScale) },
         )
     } else {
-        TextFlyer(flyer.title, flyer.text ?: "")
+        TextFlyer(flyer.title, flyer.text ?: "", maxScale)
     }
 }
 
@@ -1028,11 +1055,12 @@ private fun PortraitRotation(
                         slides[p],
                         payload?.masjid?.welcomeTitle.orEmpty(),
                         payload?.masjid?.welcomeText.orEmpty(),
-                        payload?.masjid?.logoOnDarkUrl,
+                        payload?.masjid.themedLogo(),
                         changes,
                         clock24h,
                         compact = false,
                         payload = payload,
+                        growText = true,
                     )
                 }
                 SlimClockBar(nowState, payload, clock24h)
@@ -1056,15 +1084,15 @@ private fun SlimClockBar(
             .fillMaxWidth()
             .height(64.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(MasjidColors.EmeraldLight)
+            .background(MasjidColors.Chip)
             .padding(horizontal = 18.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(time, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+        Text(time, color = MasjidColors.OnChip, fontSize = 30.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         Spacer(Modifier.width(16.dp))
         Text(
             countdown?.text.orEmpty(),
-            color = Color.White,
+            color = MasjidColors.OnChip,
             fontSize = 22.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
@@ -1111,7 +1139,7 @@ private fun RamadanWeekSlide(
             ) {
                 val n = numbers[d]?.let { "$it · " }.orEmpty()
                 val label = n + d.format(DateTimeFormatter.ofPattern("EEE, MMM d", Locale.US))
-                val color = if (isToday) Color.White else MasjidColors.Cream
+                val color = if (isToday) MasjidColors.Strong else MasjidColors.Cream
                 Text(label, color = color, fontSize = rowSize, maxLines = 1, softWrap = false, modifier = Modifier.weight(1.4f))
                 Text(
                     PrayerCalculator.displayTime(imsak, clock24h),
@@ -1160,7 +1188,7 @@ private fun EidSlide(
     ) {
         Text("EID AL-FITR PRAYER", color = MasjidColors.Gold, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
         Spacer(Modifier.height(10.dp))
-        Text("Eid Mubarak", color = Color.White, fontSize = if (compact) 30.sp else 44.sp, fontWeight = FontWeight.Bold)
+        Text("Eid Mubarak", color = MasjidColors.Strong, fontSize = if (compact) 30.sp else 44.sp, fontWeight = FontWeight.Bold)
         if (date != null) {
             Spacer(Modifier.height(6.dp))
             Text(date + " (expected)", color = MasjidColors.Cream, fontSize = if (compact) 16.sp else 22.sp)
@@ -1193,11 +1221,14 @@ private fun ordinal(n: Int) =
 /**
  * Title and text of a text flyer. Short flyers keep the normal size; longer ones shrink
  * (title, text, gaps and padding together) until the whole message fits the slide.
+ * With [maxScale] above 1 (portrait full screen) short flyers also grow, up to [maxScale],
+ * until they fill [TEXT_FLYER_GROW_FILL] of the slide's height.
  */
 @Composable
 private fun TextFlyer(
     title: String,
     text: String,
+    maxScale: Float = 1f,
 ) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val measurer = rememberTextMeasurer()
@@ -1207,20 +1238,20 @@ private fun TextFlyer(
         val boxH = constraints.maxHeight
         val scale =
             remember(title, text, boxW, boxH, density, base) {
-                textFlyerScale(measurer, density, base, title, text, boxW, boxH)
+                textFlyerScale(measurer, density, base, title, text, boxW, boxH, maxScale)
             }
         val titleStyle = textFlyerTitleStyle(base, scale)
         val bodyStyle = textFlyerBodyStyle(base, scale)
         Column(
             Modifier
                 .fillMaxSize()
-                .padding(textFlyerPadding(scale)),
+                .padding(textFlyerPadding(scale, maxScale)),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(title, style = titleStyle, overflow = TextOverflow.Ellipsis)
             if (text.isNotBlank()) {
-                Spacer(Modifier.height(18.dp * scale))
+                Spacer(Modifier.height(textFlyerGap(scale)))
                 Text(text, style = bodyStyle, overflow = TextOverflow.Ellipsis)
             }
         }
@@ -1228,6 +1259,12 @@ private fun TextFlyer(
 }
 
 private const val TEXT_FLYER_MIN_SCALE = 0.3f
+
+/** Portrait: short flyers grow up to this (beyond it short messages break into one or two words a line). */
+private const val TEXT_FLYER_MAX_GROW = 2.4f
+
+/** Growing stops when the text fills this share of the slide's height, so it never touches the edges. */
+private const val TEXT_FLYER_GROW_FILL = 0.88f
 
 private fun textFlyerTitleStyle(
     base: TextStyle,
@@ -1254,7 +1291,15 @@ private fun textFlyerBodyStyle(
     ),
 )
 
-private fun textFlyerPadding(scale: Float): Dp = (40.dp * scale).coerceAtLeast(14.dp)
+private fun textFlyerPadding(
+    scale: Float,
+    maxScale: Float = 1f,
+): Dp {
+    val pad = (40.dp * scale).coerceAtLeast(14.dp)
+    return if (maxScale > 1f) pad.coerceAtMost(32.dp) else pad
+}
+
+private fun textFlyerGap(scale: Float): Dp = 18.dp * scale.coerceAtMost(2f)
 
 /** Largest scale (at most 1, the normal size) at which the title and text fit a [boxW] x [boxH] px slide. */
 private fun textFlyerScale(
@@ -1265,23 +1310,50 @@ private fun textFlyerScale(
     text: String,
     boxW: Int,
     boxH: Int,
+    maxScale: Float = 1f,
 ): Float {
     if (boxW <= 0 || boxH <= 0 || boxW == Constraints.Infinity || boxH == Constraints.Infinity) return 1f
 
-    fun fits(scale: Float): Boolean {
-        val pad = with(density) { textFlyerPadding(scale).roundToPx() }
+    // Grown text must not break inside a word: the longest word of the title and of the text fits a line.
+    fun wordsFit(
+        scale: Float,
+        width: Int,
+    ): Boolean {
+        fun longest(s: String) = s.split(Regex("\\s+")).maxByOrNull { it.length }.orEmpty()
+        val titleWord = measurer.measure(longest(title), textFlyerTitleStyle(base, scale), density = density).size.width
+        val textWord = if (text.isBlank()) 0 else measurer.measure(longest(text), textFlyerBodyStyle(base, scale), density = density).size.width
+        return titleWord <= width && textWord <= width
+    }
+
+    fun fits(
+        scale: Float,
+        fill: Float = 1f,
+    ): Boolean {
+        val pad = with(density) { textFlyerPadding(scale, maxScale).roundToPx() }
         val width = (boxW - 2 * pad).coerceAtLeast(1)
         val room = boxH - 2 * pad
         var used =
             measurer.measure(title, textFlyerTitleStyle(base, scale), constraints = Constraints(maxWidth = width), density = density).size.height
         if (text.isNotBlank()) {
-            used += with(density) { (18.dp * scale).roundToPx() }
+            used += with(density) { textFlyerGap(scale).roundToPx() }
             used +=
                 measurer.measure(text, textFlyerBodyStyle(base, scale), constraints = Constraints(maxWidth = width), density = density).size.height
         }
-        return used <= room
+        if (scale > 1f && !wordsFit(scale, width)) return false
+        return used <= room * fill
     }
-    if (fits(1f)) return 1f
+    if (fits(1f)) {
+        if (maxScale <= 1f) return 1f
+        if (!fits(1f, TEXT_FLYER_GROW_FILL)) return 1f
+        if (fits(maxScale, TEXT_FLYER_GROW_FILL)) return maxScale
+        var lo = 1f
+        var hi = maxScale
+        repeat(12) {
+            val mid = (lo + hi) / 2
+            if (fits(mid, TEXT_FLYER_GROW_FILL)) lo = mid else hi = mid
+        }
+        return lo
+    }
     var lo = TEXT_FLYER_MIN_SCALE
     var hi = 1f
     repeat(10) {
@@ -1318,7 +1390,7 @@ private fun WelcomeCard(
         }
         Text(
             title.ifBlank { "Welcome" },
-            color = Color.White,
+            color = MasjidColors.Strong,
             fontSize = 36.sp,
             fontWeight = FontWeight.Bold,
             textAlign = TextAlign.Center,
@@ -1375,7 +1447,7 @@ private fun ChangesSlide(
         )
         if (!compact) {
             Spacer(Modifier.height(4.dp))
-            Text("Coming up", color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.Bold)
+            Text("Coming up", color = MasjidColors.Strong, fontSize = 30.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(if (compact) 6.dp else 16.dp))
         for (c in changes.take(if (compact) 3 else 5)) {
@@ -1396,7 +1468,7 @@ private fun ChangesSlide(
                     )
                     Text(
                         if (c.kind == "adhan") "Clocks change" else c.prayerName.ifBlank { c.prayer } + " Iqamah",
-                        color = Color.White,
+                        color = MasjidColors.Strong,
                         fontSize = 21.sp,
                         fontWeight = FontWeight.Bold,
                     )
@@ -1448,7 +1520,7 @@ private fun TickerBox(
         if (text.isNotBlank()) {
             Text(
                 text,
-                color = Color.White,
+                color = MasjidColors.Strong,
                 fontSize = 20.sp,
                 maxLines = 1,
                 modifier = Modifier.basicMarquee(iterations = Int.MAX_VALUE),

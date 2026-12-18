@@ -57,7 +57,7 @@ fun SettingsMenuOverlay(
         Column(
             Modifier
                 .width(620.dp)
-                .background(MasjidColors.EmeraldDark, RoundedCornerShape(20.dp))
+                .background(MasjidColors.BgMiddle, RoundedCornerShape(20.dp))
                 .padding(28.dp),
         ) {
             Text("TV settings", color = MasjidColors.Gold, fontSize = 26.sp, fontWeight = FontWeight.Bold)

@@ -29,7 +29,6 @@ import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
@@ -129,7 +128,7 @@ private fun TvTextField(
             value = value,
             onValueChange = onValueChange,
             singleLine = true,
-            textStyle = TextStyle(color = Color.White, fontSize = 20.sp),
+            textStyle = TextStyle(color = MasjidColors.Strong, fontSize = 20.sp),
             cursorBrush = SolidColor(MasjidColors.Gold),
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType, imeAction = imeAction),
             keyboardActions =
@@ -149,8 +148,8 @@ private fun TvTextField(
                             Key.DirectionUp -> focusManager.moveFocus(FocusDirection.Up)
                             else -> false
                         }
-                    }.border(2.dp, if (focused) MasjidColors.Gold else Color(0x55FFFFFF), RoundedCornerShape(10.dp))
-                    .background(Color(0x33000000), RoundedCornerShape(10.dp))
+                    }.border(2.dp, if (focused) MasjidColors.Gold else MasjidColors.TextDim, RoundedCornerShape(10.dp))
+                    .background(MasjidColors.Panel, RoundedCornerShape(10.dp))
                     .padding(horizontal = 14.dp, vertical = 12.dp),
         )
     }
