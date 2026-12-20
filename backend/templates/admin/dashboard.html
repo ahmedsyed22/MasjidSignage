@@ -22,7 +22,7 @@
   <div class="table-responsive">
   <table class="table align-middle mb-0">
     <thead class="table-light"><tr>
-      <th>Status</th><th>Screen</th><th>Code</th><th>Layout</th><th>Last seen</th><th>Takeover</th><th>Adhan audio</th><th>Iqamah audio</th><th>Vol.</th><th></th>
+      <th>Status</th><th>Screen</th><th>Code</th><th>Layout</th><th>Theme</th><th>Last seen</th><th>Takeover</th><th>Adhan audio</th><th>Iqamah audio</th><th>Vol.</th><th></th>
     </tr></thead>
     <tbody>
     {% for s in screens %}
@@ -38,6 +38,15 @@
               {{ 'Flyers on' if s.show_flyers else 'Times only' }}</button></form>
           {% if s.show_donations is not none and not s.show_donations %}<div class="text-muted">No QR codes</div>{% endif %}
           {% if s.show_announcements is not none and not s.show_announcements %}<div class="text-muted">No ticker</div>{% endif %}</td>
+        <td>{% set c = themes[s.theme].colors %}
+          <form method="post" action="{{ url_for('screen_theme', screen_id=s.id) }}" class="m-0 d-flex align-items-center gap-2">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+            <span class="theme-dot" style="background:linear-gradient(135deg,{{ c.bg_top }} 55%,{{ c.accent }} 55%)" title="{{ themes[s.theme].label }}"></span>
+            <select class="form-select form-select-sm theme-select" name="display_theme" aria-label="Colour theme for {{ s.name }}" onchange="this.form.submit()">
+              {% for key, t in themes.items() %}<option value="{{ key }}" {{ 'selected' if s.theme == key }}>{{ t.label }}</option>{% endfor %}
+            </select>
+            <noscript><button class="btn btn-sm btn-outline-secondary">Save</button></noscript>
+          </form></td>
         <td class="small">{{ s.last_seen|ago }}{% if s.app_version %}<div class="text-muted">v{{ s.app_version }} · {{ s.ip_address }}</div>{% if s.update_note %}<span class="badge {{ s.update_note[1] }}" title="{{ 'Run install-on-tv.bat once; after that the TV updates itself' if 'manual' in s.update_note[0] else 'The TV installs the new version by itself between 1 and 3 AM' }}">{{ s.update_note[0] }}</span>{% endif %}{% endif %}</td>
         <td>{% if s.enable_iqamah_takeover %}<span class="badge text-bg-success">{{ s.takeover_duration_minutes }} min</span>{% else %}<span class="badge text-bg-secondary">Off</span>{% endif %}</td>
         <td>{{ {'off':'Off','chime':'Chime','full_adhan':'Full Adhan'}[s.adhan_audio_mode] }}</td>
@@ -46,7 +55,7 @@
         <td class="text-end"><a class="btn btn-sm btn-outline-secondary" href="{{ url_for('screen_edit', screen_id=s.id) }}">Manage</a></td>
       </tr>
       {% if settings.crash_reports_enabled and s.last_crash_at %}
-      <tr class="crash-row"><td colspan="10" class="pt-0"><div class="crash-inner">
+      <tr class="crash-row"><td colspan="11" class="pt-0"><div class="crash-inner">
         <div class="d-flex flex-wrap align-items-center gap-2">
           <span class="badge text-bg-danger"><i class="bi bi-bug me-1"></i>App crashed {{ s.last_crash_at|ago }}{% if s.crash_count > 1 %} · {{ s.crash_count }} times since cleared{% endif %}</span>
           <span class="small text-muted">It reopened by itself.</span>
@@ -60,7 +69,7 @@
       </div></td></tr>
       {% endif %}
     {% else %}
-      <tr><td colspan="10" class="text-center text-muted py-4">No screens yet. Add one for each TV.</td></tr>
+      <tr><td colspan="11" class="text-center text-muted py-4">No screens yet. Add one for each TV.</td></tr>
     {% endfor %}
     </tbody>
   </table>

@@ -330,12 +330,13 @@ def register_admin_routes(app):
         days_loaded = conn.execute("SELECT COUNT(*) FROM prayer_times WHERE date >= ?",
                                    (today.isoformat(),)).fetchone()[0]
         release = tv_app_release()
-        screens = [dict(s, online=is_online(s["last_seen"]), update_note=update_note(s["app_version"], release))
+        screens = [dict(s, online=is_online(s["last_seen"]), update_note=update_note(s["app_version"], release),
+                        theme=themes.resolve(settings["display_theme"], s["display_theme"]))
                    for s in list_screens(conn)]
         return render_template("admin/dashboard.html", screens=screens, today=today,
                                today_day=today_day, days_loaded=days_loaded,
                                aladhan=get_aladhan_settings(conn), settings=settings,
-                               tv_release=release)
+                               tv_release=release, themes=themes.THEMES)
 
     # --------------------------------------------------------------- screens --
     def screen_form_values(form):
@@ -352,8 +353,8 @@ def register_admin_routes(app):
         name = form.get("name", "").strip()
         if not name:
             raise ValueError("Name is required.")
-        theme = form.get("display_theme", "")
-        if theme and theme not in themes.THEMES:
+        theme = form.get("display_theme")
+        if theme is not None and theme not in themes.THEMES:
             raise ValueError("Unknown colour theme.")
         return {
             "name": name,
@@ -369,8 +370,7 @@ def register_admin_routes(app):
             "times_page_seconds": parse_int(form.get("times_page_seconds"), 30, 10, 600),
             "show_donations": 1 if form.get("show_donations") else 0,
             "show_announcements": 1 if form.get("show_announcements") else 0,
-            "display_theme": theme,
-        }
+        } | ({"display_theme": theme} if theme is not None else {})
 
     @app.route("/admin/screens/new", methods=["GET", "POST"])
     @login_required
@@ -389,12 +389,13 @@ def register_admin_routes(app):
                     "adhan_audio_mode": "off", "iqamah_audio_mode": "off", "volume_percent": 80,
                     "orientation": "landscape", "show_flyers": 1,
                     "times_page_seconds": 30, "show_donations": 1, "show_announcements": 1,
-                    "display_theme": ""}
+                    "display_theme": themes.DEFAULT_THEME}
         form = request.form if request.method == "POST" else defaults
+        current_theme = themes.resolve(get_settings(db())["display_theme"], form.get("display_theme"))
         return render_template("admin/screen_form.html", screen=None, form=form,
                                adhan_modes=ADHAN_AUDIO_MODES, iqamah_modes=IQAMAH_AUDIO_MODES,
                                orientations=ORIENTATIONS, themes=themes.THEMES,
-                               masjid_theme=themes.resolve(get_settings(db())["display_theme"]))
+                               theme_key=current_theme)
 
     @app.route("/admin/screens/<int:screen_id>", methods=["GET", "POST"])
     @login_required
@@ -411,10 +412,11 @@ def register_admin_routes(app):
                 return redirect(url_for("screen_edit", screen_id=screen_id))
             except ValueError as exc:
                 flash(str(exc), "danger")
+        current_theme = themes.resolve(get_settings(db())["display_theme"], screen["display_theme"])
         return render_template("admin/screen_form.html", screen=dict(screen, online=is_online(screen["last_seen"])),
                                form=screen, adhan_modes=ADHAN_AUDIO_MODES, iqamah_modes=IQAMAH_AUDIO_MODES,
                                orientations=ORIENTATIONS, themes=themes.THEMES,
-                               masjid_theme=themes.resolve(get_settings(db())["display_theme"]))
+                               theme_key=current_theme)
 
     @app.route("/admin/screens/<int:screen_id>/flyers", methods=["POST"])
     @login_required
@@ -425,6 +427,19 @@ def register_admin_routes(app):
         db().commit()
         flash(f"{screen['name']}: " + ("flyers back on." if show else "flyers off, prayer times fill the screen.")
               + " The TV changes within 5 minutes.", "success")
+        return redirect(url_for("dashboard"))
+
+    @app.route("/admin/screens/<int:screen_id>/theme", methods=["POST"])
+    @login_required
+    def screen_theme(screen_id):
+        screen = get_screen(db(), screen_id) or abort(404)
+        key = request.form.get("display_theme", "")
+        if key not in themes.THEMES:
+            flash("Not saved: unknown colour theme.", "danger")
+        else:
+            update_row(db(), "screens", screen_id, {"display_theme": key})
+            flash(f"{screen['name']}: colour theme set to {themes.THEMES[key]['label']}. "
+                  "The TV changes within 5 minutes (TV app 1.6.0 and newer).", "success")
         return redirect(url_for("dashboard"))
 
     @app.route("/admin/screens/<int:screen_id>/clear-crash", methods=["POST"])
@@ -913,8 +928,7 @@ def register_admin_routes(app):
         return render_template("admin/settings.html", settings=settings, audio=audio,
                                donation_methods=donation_methods, ramadan_modes=ramadan.MODES,
                                mail_providers=offline_alert.PROVIDERS, mailbox=mailbox_summary(),
-                               alert_check_stale=alert_check_stale(settings),
-                               themes=themes.THEMES, theme_key=themes.resolve(settings["display_theme"]))
+                               alert_check_stale=alert_check_stale(settings))
 
     def mailbox_summary():
         # never pass the password to a template
@@ -984,18 +998,6 @@ def register_admin_routes(app):
         update_row(db(), "settings", 1, {"crash_reports_enabled": enabled})
         flash("TV crash reports are " + ("shown on the Screens page." if enabled else "hidden."), "success")
         return redirect(url_for("masjid_settings") + "#crash-reports")
-
-    @app.route("/admin/settings/theme", methods=["POST"])
-    @login_required
-    def theme_save():
-        key = request.form.get("display_theme", "")
-        if key not in themes.THEMES:
-            flash("Not saved: unknown colour theme.", "danger")
-        else:
-            update_row(db(), "settings", 1, {"display_theme": key, "updated_at": utcnow_iso()})
-            flash(f"Colour theme set to {themes.THEMES[key]['label']}. TVs update within 5 minutes "
-                  "(TV app 1.6.0 and newer).", "success")
-        return redirect(url_for("masjid_settings") + "#theme")
 
     @app.route("/admin/settings/iqamah-countdown", methods=["POST"])
     @login_required
