@@ -49,10 +49,9 @@
       <div class="row g-2 align-items-center mb-1">
         <div class="col-auto"><label class="form-label mb-0" for="dtheme">Colour theme</label></div>
         <div class="col-auto"><select class="form-select" name="display_theme" id="dtheme">
-          <option value="" {{ 'selected' if not form.display_theme }}>Use the masjid theme ({{ themes[masjid_theme].label }})</option>
-          {% for key, t in themes.items() %}<option value="{{ key }}" {{ 'selected' if form.display_theme == key }}>{{ t.label }}</option>{% endfor %}
+          {% for key, t in themes.items() %}<option value="{{ key }}" {{ 'selected' if theme_key == key }}>{{ t.label }}</option>{% endfor %}
         </select></div></div>
-      <div class="form-text mb-2">Set the masjid theme under Settings → TV colour theme. Needs TV app 1.6.0.</div>
+      <div class="form-text mb-2">Also on the Screens page. Needs TV app 1.6.0.</div>
       <div class="form-text mb-3 text-success">With all three off, the prayer times fill the whole screen with the largest text.</div>
       <div class="row g-2 align-items-center mb-1">
         <div class="col-auto"><label class="form-label mb-0" for="tps">Portrait: show the prayer times page for</label></div>
