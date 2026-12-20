@@ -37,24 +37,6 @@
     </div></form>
 
 
-    <form method="post" action="{{ url_for('theme_save') }}" class="card mt-4" id="theme"><div class="card-header">TV colour theme</div><div class="card-body">
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <p class="small text-muted">Colours for every TV (TV app 1.6.0 and newer). A screen can use its own theme under Screens → Manage. Daylight is bright: best for rooms that are lit all day.</p>
-      <div class="row g-2 mb-3">
-        {% for key, t in themes.items() %}{% set c = t.colors %}
-        <div class="col-6 col-md-4"><label class="theme-choice d-block h-100">
-          <input class="form-check-input me-1" type="radio" name="display_theme" value="{{ key }}" {{ 'checked' if key == theme_key }}>
-          <span class="fw-semibold small">{{ t.label }}</span>
-          <span class="theme-swatch mt-1" style="background:linear-gradient({{ c.bg_top }},{{ c.bg_bottom }})">
-            <span style="color:{{ c.accent }};font-weight:700">Dhuhr</span>
-            <span style="color:{{ c.text }}">1:30 PM</span>
-            <span class="theme-chip" style="background:{{ c.chip }};color:{{ c.on_chip }}">Iqamah in 12m</span>
-          </span></label></div>
-        {% endfor %}
-      </div>
-      <button class="btn btn-masjid">Save colour theme</button>
-    </div></form>
-
     <form method="post" action="{{ url_for('iqamah_countdown_save') }}" class="card mt-4" id="iqamah-countdown"><div class="card-header">Iqamah countdown</div><div class="card-body">
       <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
       <p class="small text-muted">Every TV counts down to the next Iqamah. In the last few minutes it shows a large gold countdown with your message (in landscape it replaces the flyer; flyers pause). On Fridays it counts to the Jumu'ah khutbah.</p>

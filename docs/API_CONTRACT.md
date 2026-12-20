@@ -219,8 +219,9 @@ Rules the TV relies on:
 * `masjid.iqamah_countdown_minutes` (default `5`, `0` = off) and `masjid.iqamah_countdown_message`
   (up to 120 chars, may be empty): in the last N minutes before each Iqamah the TV shows a large
   countdown with the message. TV apps older than 1.5.0 ignore all four fields.
-* `theme` (v1.6.0): the screen's colour theme, its own (`screens.display_theme`) or else the masjid's
-  (`settings.display_theme`), default `emerald` (the original look). `colors` maps each role in
+* `theme` (v1.6.0): the screen's colour theme, chosen per screen on the admin Screens page
+  (`screens.display_theme`); a screen never given one uses `settings.display_theme` (no longer editable
+  in the admin), default `emerald` (the original look). `colors` maps each role in
   `backend/utils/themes.py` to `#RRGGBB` or `#AARRGGBB` (alpha first). The TV keeps the Emerald value
   for any role that is missing or unreadable, so new themes need no new TV app. `dark: false` (Daylight)
   makes the TV use `logo_url` instead of `logo_on_dark_url`. QR cards stay black on white in every theme.

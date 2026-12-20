@@ -1209,34 +1209,34 @@ def test_display_theme(client):
         assert all(len(v) in (7, 9) and v.startswith("#") for v in t["colors"].values())
     hash_before = p["config_hash"]
 
-    # masjid-wide theme on the Settings page
-    assert b"TV colour theme" in c.get("/admin/settings").data
-    r = c.post("/admin/settings/theme", data={"csrf_token": token, "display_theme": "navy"})
-    assert r.status_code == 302 and models.get_settings(conn)["display_theme"] == "navy"
+    # chosen per screen on the Screens page; the Settings page and Manage form no longer have it
+    assert b"TV colour theme" not in c.get("/admin/settings").data
+    screen = models.get_screen_by_code(conn, "HALL-01")
+    page = c.get("/admin").get_data(as_text=True)
+    assert "Colour theme for each screen" in page and f"/admin/screens/{screen['id']}/theme" in page
+    assert 'name="display_theme"' not in c.get(f"/admin/screens/{screen['id']}").get_data(as_text=True)
+    r = c.post(f"/admin/screens/{screen['id']}/theme", data={"csrf_token": token, "display_theme": "navy"})
+    assert r.status_code == 302 and models.get_screen_by_code(conn, "HALL-01")["display_theme"] == "navy"
     p = tv_theme()
     assert p["theme"]["id"] == "navy" and p["config_hash"] != hash_before
-    # unknown theme refused; CSRF required
-    c.post("/admin/settings/theme", data={"csrf_token": token, "display_theme": "neon"})
-    assert models.get_settings(conn)["display_theme"] == "navy"
-    assert c.post("/admin/settings/theme", data={"display_theme": "teal"}).status_code == 400
-
-    # per-screen override on Screens → Manage, blank = use the masjid theme
-    screen = models.get_screen_by_code(conn, "HALL-01")
+    # other screens keep their own theme
+    other = [s for s in models.list_screens(conn) if s["id"] != screen["id"]]
+    assert all(s["display_theme"] == "" for s in other)
+    # unknown theme refused; CSRF required; unknown screen 404
+    c.post(f"/admin/screens/{screen['id']}/theme", data={"csrf_token": token, "display_theme": "neon"})
+    assert models.get_screen_by_code(conn, "HALL-01")["display_theme"] == "navy"
+    assert c.post(f"/admin/screens/{screen['id']}/theme", data={"display_theme": "teal"}).status_code == 400
+    assert c.post("/admin/screens/9999/theme", data={"csrf_token": token, "display_theme": "teal"}).status_code == 404
+    # saving the Manage form keeps the theme
     form = {k: screen[k] for k in ("name", "location", "screen_code", "takeover_duration_minutes",
                                    "adhan_audio_mode", "iqamah_audio_mode", "volume_percent", "orientation",
                                    "times_page_seconds")}
-    form.update(csrf_token=token, show_flyers="1", display_theme="light")
-    page = c.get(f"/admin/screens/{screen['id']}").get_data(as_text=True)
-    assert "Use the masjid theme (Midnight Navy &amp; Gold)" in page
+    form.update(csrf_token=token, show_flyers="1")
     assert c.post(f"/admin/screens/{screen['id']}", data=form).status_code == 302
+    assert models.get_screen_by_code(conn, "HALL-01")["display_theme"] == "navy"
+    c.post(f"/admin/screens/{screen['id']}/theme", data={"csrf_token": token, "display_theme": "light"})
     p = tv_theme()
     assert p["theme"]["id"] == "light" and p["theme"]["dark"] is False
-    form["display_theme"] = ""
-    c.post(f"/admin/screens/{screen['id']}", data=form)
-    assert tv_theme()["theme"]["id"] == "navy"
-    form["display_theme"] = "neon"
-    c.post(f"/admin/screens/{screen['id']}", data=form)
-    assert models.get_screen_by_code(conn, "HALL-01")["display_theme"] == ""
 
     # a stale value in the database falls back to Emerald
     assert themes.resolve("gone", "also-gone") == "emerald"

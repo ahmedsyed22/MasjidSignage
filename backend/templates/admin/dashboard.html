@@ -67,6 +67,34 @@
   </div>
 </div>
 
+{% if screens %}
+<div class="card mb-4" id="themes"><div class="card-header">Colour theme for each screen</div><div class="card-body">
+  <p class="small text-muted">Pick the colours for each TV (TV app 1.6.0 and newer). Daylight is bright: best for rooms that are lit all day.</p>
+  {% for s in screens %}
+  <form method="post" action="{{ url_for('screen_theme_save', screen_id=s.id) }}" class="theme-screen{{ ' border-top pt-3 mt-3' if not loop.first }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <div class="d-flex flex-wrap align-items-baseline gap-2 mb-2">
+      <span class="fw-semibold">{{ s.name }}</span><span class="mono small text-muted">{{ s.screen_code }}</span>
+      <span class="small text-muted">· now {{ themes[s.theme_key].label }}</span>
+    </div>
+    <div class="row g-2 mb-2">
+      {% for key, t in themes.items() %}{% set c = t.colors %}
+      <div class="col-6 col-md-4 col-xl-2"><label class="theme-choice d-block h-100">
+        <input class="form-check-input me-1" type="radio" name="display_theme" value="{{ key }}" {{ 'checked' if key == s.theme_key }}>
+        <span class="fw-semibold small">{{ t.label }}</span>
+        <span class="theme-swatch mt-1" style="background:linear-gradient({{ c.bg_top }},{{ c.bg_bottom }})">
+          <span style="color:{{ c.accent }};font-weight:700">Dhuhr</span>
+          <span style="color:{{ c.text }}">1:30 PM</span>
+          <span class="theme-chip" style="background:{{ c.chip }};color:{{ c.on_chip }}">Iqamah in 12m</span>
+        </span></label></div>
+      {% endfor %}
+    </div>
+    <button class="btn btn-sm btn-masjid">Save theme for {{ s.name }}</button>
+  </form>
+  {% endfor %}
+</div></div>
+{% endif %}
+
 <div class="row g-4">
   <div class="col-lg-7">
     <div class="card h-100">
