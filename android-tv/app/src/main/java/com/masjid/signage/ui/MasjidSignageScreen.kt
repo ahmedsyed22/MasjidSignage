@@ -134,15 +134,22 @@ fun MasjidSignageScreen(
             .fillMaxSize()
             .padding(horizontal = if (portrait) 27.dp else 48.dp, vertical = if (portrait) 48.dp else 27.dp)
             .offset(dx, dy)
+    // Extra-large times (portrait): smaller margins, still wider than the drift. Flyer pages keep the normal ones.
+    val timesOuter =
+        if (portrait && payload?.screen?.largeTimes == true) {
+            Modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 32.dp).offset(dx, dy)
+        } else {
+            outer
+        }
 
     val showFlyers = payload?.screen?.showFlyers ?: true
     if (!showFlyers) {
         // Flyers off: the newest text announcement still shows, as a box.
         val announcement = if (showAnnouncements) flyers.filter { it.kind == "text" }.maxByOrNull { it.id } else null
-        TimesOnlyLayout(outer, portrait, payload, nowState, day, table, highlight, changes, clock24h, online, muted, announcement)
+        TimesOnlyLayout(timesOuter, portrait, payload, nowState, day, table, highlight, changes, clock24h, online, muted, announcement)
     } else if (portrait) {
         // Portrait: whole-screen pages in turn (prayer times, then each flyer) instead of a split screen.
-        PortraitRotation(outer, payload, nowState, day, table, highlight, changes, flyers, clock24h, online, muted)
+        PortraitRotation(outer, timesOuter, payload, nowState, day, table, highlight, changes, flyers, clock24h, online, muted)
     } else {
         Row(outer, horizontalArrangement = Arrangement.spacedBy(22.dp)) {
             InfoPanel(
@@ -218,6 +225,7 @@ private fun TimesOnlyLayout(
                 tableTextScale = if (full) 1.8f else 1.45f,
                 portrait = true,
                 announcement = announcement,
+                large = payload?.screen?.largeTimes == true,
             )
             if (showQr) DonationRow(Modifier.fillMaxWidth().height(110.dp), payload, compact = true)
             if (showTicker) TickerBox(ticker, Modifier.fillMaxWidth().height(36.dp))
@@ -284,12 +292,14 @@ private fun InfoPanel(
     tableTextScale: Float = 1f,
     portrait: Boolean = false,
     announcement: Flyer? = null,
+    /** Portrait only: extra-large prayer times. */
+    large: Boolean = false,
 ) {
     val hijri = PrayerCalculator.specialDayLabel(day) ?: day?.hijri?.ifBlank { null } ?: payload?.hijri?.today.orEmpty()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
         if (portrait) {
             // Portrait: name, dates and clock share one block so the table gets the height.
-            PortraitTop(payload?.masjid?.name ?: "Masjid", payload?.masjid.themedLogo(), online, muted, nowState, hijri, clock24h)
+            PortraitTop(payload?.masjid?.name ?: "Masjid", payload?.masjid.themedLogo(), online, muted, nowState, hijri, clock24h, large)
         } else {
             Header(payload?.masjid?.name ?: "Masjid", payload?.masjid.themedLogo(), online, muted)
             ClockAndDates(nowState, hijri, clock24h)
@@ -297,6 +307,8 @@ private fun InfoPanel(
         val big = if (portrait) PrayerCalculator.bigIqamahCountdown(payload, nowState.value) else null
         if (big != null) {
             BigIqamahCountdown(Modifier.fillMaxWidth(), big, payload, timeSize = 120.sp)
+        } else if (large) {
+            LargeCountdownCard(payload, nowState)
         } else {
             // Portrait: bigger, so it reads from the back of the room (34 when the table fills the screen).
             CountdownCard(payload, nowState, if (!portrait) 22.sp else if (tableTextScale >= 1.7f) 34.sp else 31.sp)
@@ -304,7 +316,11 @@ private fun InfoPanel(
         if (table != null) {
             val (tableDay, tomorrow) = table
             val caption = if (tomorrow) "TOMORROW · " + shortDate(tableDay.date) else null
-            PrayerTable(tableDay, highlight, clock24h, Modifier.weight(1f), caption, tableTextScale, bigHeader = portrait)
+            if (large) {
+                LargePrayerTable(tableDay, highlight, clock24h, Modifier.weight(1f), caption)
+            } else {
+                PrayerTable(tableDay, highlight, clock24h, Modifier.weight(1f), caption, tableTextScale, bigHeader = portrait)
+            }
         } else {
             Box(
                 Modifier
@@ -327,7 +343,12 @@ private fun InfoPanel(
             }
         }
         val shifts = table?.first?.jumuah?.takeIf { it.isNotEmpty() } ?: payload?.jumuah.orEmpty()
-        if (shifts.isNotEmpty()) {
+        if (large) {
+            // On Fridays with one shift the table's Dhuhr row already shows it.
+            if (shifts.isNotEmpty() && PrayerCalculator.jumuahInTable(table?.first) == null) {
+                LargeJumuahBar(shifts, highlight == "jumuah", clock24h)
+            }
+        } else if (shifts.isNotEmpty()) {
             JumuahBar(
                 shifts,
                 highlight == "jumuah",
@@ -445,6 +466,8 @@ private fun Header(
     logoUrl: String?,
     online: Boolean,
     muted: Boolean,
+    nameSize: TextUnit = 22.sp,
+    logoHeight: Dp = 40.dp,
 ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         if (!logoUrl.isNullOrBlank()) {
@@ -454,14 +477,14 @@ private fun Header(
                 contentScale = ContentScale.Fit,
                 modifier =
                     Modifier
-                        .height(40.dp)
+                        .height(logoHeight)
                         .padding(end = 10.dp),
             )
         }
         Text(
             name,
             color = MasjidColors.Gold,
-            fontSize = 22.sp,
+            fontSize = nameSize,
             fontWeight = FontWeight.Bold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
@@ -490,11 +513,39 @@ private fun PortraitTop(
     nowState: State<ZonedDateTime>,
     hijri: String,
     clock24h: Boolean,
+    large: Boolean = false,
 ) {
     val now = nowState.value
     val main = now.format(DateTimeFormatter.ofPattern(if (clock24h) "HH:mm" else "h:mm", Locale.US))
     val ampm = if (clock24h) "" else now.format(DateTimeFormatter.ofPattern(" a", Locale.US))
     val gregorian = now.format(DateTimeFormatter.ofPattern("EEE, MMM d, yyyy", Locale.US))
+    if (large) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f).padding(end = 10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Header(name, logoUrl, online, muted, nameSize = 27.sp, logoHeight = 44.dp)
+                FitText(gregorian, TextStyle(color = MasjidColors.Strong, fontWeight = FontWeight.Medium), 24f)
+                if (hijri.isNotBlank()) {
+                    val weight = if (isSpecial(hijri)) FontWeight.Bold else FontWeight.Medium
+                    FitText(hijriLine(hijri), TextStyle(color = MasjidColors.Gold, fontWeight = weight), 24f)
+                }
+            }
+            Row(verticalAlignment = Alignment.Bottom) {
+                // "12:02" needs a little less than "5:12" to leave room for the dates.
+                val size = if (main.length < 5) 74.sp else 70.sp
+                Text(main, color = MasjidColors.Strong, fontSize = size, fontWeight = FontWeight.Bold, lineHeight = size)
+                if (ampm.isNotEmpty()) {
+                    Text(
+                        ampm,
+                        color = MasjidColors.Strong,
+                        fontSize = 22.sp,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.padding(bottom = 10.dp),
+                    )
+                }
+            }
+        }
+        return
+    }
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Header(name, logoUrl, online, muted)
@@ -811,6 +862,272 @@ private fun JumuahBar(
     }
 }
 
+// ------------------------------------------------- extra-large times (portrait)
+
+/** One line that shrinks (to 3/4 at most) before it is cut off, e.g. "Ramadan Mubarak · Day 12 of 30". */
+@Composable
+private fun FitText(
+    text: String,
+    style: TextStyle,
+    size: Float,
+    modifier: Modifier = Modifier,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth()) {
+        val measurer = rememberTextMeasurer()
+        val density = LocalDensity.current
+        val base = LocalTextStyle.current.merge(style)
+        val width = constraints.maxWidth
+        val scale =
+            remember(text, width, density, base, size) {
+                linesFitScale(measurer, density, text, width, 1) { base.copy(fontSize = (size * it).sp) }
+            }
+        Text(text, style = base.copy(fontSize = (size * scale).sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/** "Isha Iqamah in" on the left, a larger "1h 47m" on the right. */
+@Composable
+private fun LargeCountdownCard(
+    payload: SyncPayload?,
+    nowState: State<ZonedDateTime>,
+) {
+    val now = nowState.value
+    val countdown =
+        PrayerCalculator.ramadanCountdown(payload, now)
+            ?: PrayerCalculator.iqamahCountdown(payload, now)
+            ?: PrayerCalculator.countdown(payload, now)
+            ?: return
+    val iftar = countdown.event.key == "iftar"
+    val color = if (iftar) MasjidColors.OnAccent else MasjidColors.OnChip
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(if (iftar) MasjidColors.Gold else MasjidColors.Chip)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        FitText(
+            PrayerCalculator.countdownLabel(countdown),
+            TextStyle(color = color, fontWeight = FontWeight.Bold),
+            32f,
+            Modifier.weight(1f).padding(end = 10.dp),
+        )
+        Text(
+            PrayerCalculator.formatDuration(countdown.remaining),
+            color = color,
+            fontSize = 44.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+private const val LARGE_IQAMAH_SP = 58f
+private const val LARGE_TEXT_SP = 46f
+
+/** 1 when a row is tall enough for [LARGE_IQAMAH_SP], less when QR codes, the countdown or Ramadan rows squeeze it. */
+internal fun largeTableScale(rowHeightDp: Float): Float = (rowHeightDp / (LARGE_IQAMAH_SP * 1.25f)).coerceIn(0.4f, 1f)
+
+/** "4:33 PM" as "4:33". */
+internal fun withoutAmPm(time: String): String = time.removeSuffix(" AM").removeSuffix(" PM")
+
+/**
+ * Portrait table with the largest text the 540 dp width allows: Iqamah is the biggest time, AM/PM is
+ * left out, thin lines separate the rows, and a single Jumu'ah takes over the Dhuhr row on Fridays.
+ */
+@Composable
+private fun LargePrayerTable(
+    day: DaySchedule,
+    highlight: String?,
+    clock24h: Boolean,
+    modifier: Modifier,
+    caption: String?,
+) {
+    // At 46/46/58 sp these fit "Maghrib", "10:58" and "10:48" side by side.
+    val nameWeight = 1.12f
+    val adhanWeight = 0.9f
+    val iqamahWeight = 1.06f
+    val jumuah = PrayerCalculator.jumuahInTable(day)
+    val rows =
+        buildList {
+            day.ramadan?.imsak?.let { add(PrayerTime("imsak", "Imsak", it, null)) }
+            addAll(day.prayers)
+            day.ramadan?.taraweeh?.let { add(PrayerTime("taraweeh", "Taraweeh", "", it)) }
+        }
+    if (rows.isEmpty()) return
+
+    fun isActive(p: PrayerTime) = highlight == p.key || (highlight == "jumuah" && p.key == "dhuhr" && jumuah != null)
+
+    fun time(value: String?) = withoutAmPm(PrayerCalculator.displayTime(value, clock24h))
+
+    Column(
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(MasjidColors.Panel)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+    ) {
+        if (caption != null) {
+            Text(
+                caption,
+                color = MasjidColors.Amber,
+                fontSize = 24.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.fillMaxWidth().padding(start = 8.dp, end = 8.dp, top = 4.dp),
+            )
+        }
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp)) {
+            LargeHeaderCell("PRAYER", Modifier.weight(nameWeight), TextAlign.Start, MasjidColors.Cream)
+            LargeHeaderCell("ADHAN", Modifier.weight(adhanWeight), TextAlign.End, MasjidColors.Cream)
+            LargeHeaderCell("IQAMAH", Modifier.weight(iqamahWeight), TextAlign.End, MasjidColors.Gold)
+        }
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val scale = largeTableScale(maxHeight.value / rows.size)
+            val textSize = (LARGE_TEXT_SP * scale).sp
+            val iqamahSize = (LARGE_IQAMAH_SP * scale).sp
+            Column(Modifier.fillMaxSize()) {
+                rows.forEachIndexed { i, p ->
+                    val active = isActive(p)
+                    val extra = p.key == "imsak" || p.key == "taraweeh"
+                    val friday = p.key == "dhuhr" && day.dhuhrReplacedByJumuah
+                    // No line next to the highlighted row, which has its own border.
+                    if (i > 0 && !active && !isActive(rows[i - 1])) {
+                        Box(Modifier.fillMaxWidth().height(1.dp).background(MasjidColors.TextDim.copy(alpha = 0.25f)))
+                    }
+                    Row(
+                        Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .then(
+                                if (active) {
+                                    Modifier.background(MasjidColors.GoldSoft).border(3.dp, MasjidColors.Gold, RoundedCornerShape(10.dp))
+                                } else {
+                                    Modifier
+                                },
+                            ).padding(horizontal = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        val noAdhan = p.adhan.isBlank()
+                        Text(
+                            if (friday && jumuah != null) "Jumu'ah" else p.name,
+                            color = if (active || extra) MasjidColors.Gold else MasjidColors.Strong,
+                            fontSize = textSize,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1,
+                            softWrap = false,
+                            // "Taraweeh" is the longest name and has no Adhan: it takes that space too.
+                            modifier = Modifier.weight(if (noAdhan) nameWeight + adhanWeight else nameWeight),
+                        )
+                        if (!noAdhan) {
+                            Text(
+                                time(p.adhan),
+                                color = MasjidColors.Strong,
+                                fontSize = textSize,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                softWrap = false,
+                                textAlign = TextAlign.End,
+                                modifier = Modifier.weight(adhanWeight),
+                            )
+                        }
+                        Text(
+                            when {
+                                p.key == "sunrise" || p.key == "imsak" -> ""
+                                friday && jumuah != null -> time(jumuah.khutbah)
+                                friday -> "Jumu'ah"
+                                else -> time(p.iqamah)
+                            },
+                            color = MasjidColors.Strong,
+                            // Several Jumu'ah shifts: the word points to the bar below the table.
+                            fontSize = if (friday && jumuah == null) (34 * scale).sp else iqamahSize,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1,
+                            softWrap = false,
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.weight(iqamahWeight),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LargeHeaderCell(
+    text: String,
+    modifier: Modifier,
+    align: TextAlign,
+    color: Color,
+) {
+    Text(
+        text,
+        color = color,
+        fontSize = 20.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.sp,
+        maxLines = 1,
+        softWrap = false,
+        textAlign = align,
+        modifier = modifier,
+    )
+}
+
+/** Jumu'ah under the large table: one big time, or up to several smaller ones with their labels. */
+@Composable
+private fun LargeJumuahBar(
+    shifts: List<JumuahShift>,
+    active: Boolean,
+    clock24h: Boolean,
+) {
+    val timeSize =
+        when (shifts.size) {
+            1 -> 46.sp
+            2 -> 34.sp
+            else -> 24.sp
+        }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (active) MasjidColors.GoldSoft else MasjidColors.Panel)
+            .then(if (active) Modifier.border(3.dp, MasjidColors.Gold, RoundedCornerShape(12.dp)) else Modifier)
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            "Jumu'ah",
+            color = MasjidColors.Gold,
+            fontSize = if (shifts.size == 1) 36.sp else 30.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            modifier = Modifier.weight(1f),
+        )
+        shifts.forEachIndexed { i, s ->
+            if (i > 0) Spacer(Modifier.width(18.dp))
+            Column(horizontalAlignment = Alignment.End) {
+                Text(
+                    timeWithSmallSuffix(PrayerCalculator.displayTime(s.khutbah, clock24h)),
+                    color = MasjidColors.Strong,
+                    fontSize = timeSize,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    softWrap = false,
+                )
+                if (shifts.size > 1) Text(s.label, color = MasjidColors.Cream, fontSize = 16.sp, maxLines = 1)
+            }
+        }
+    }
+}
+
 /** Newest text announcement on screens with flyers off: gold label, title, then the text. */
 @Composable
 private fun AnnouncementBox(
@@ -1008,6 +1325,7 @@ private fun SlideContent(
 @Composable
 private fun PortraitRotation(
     outer: Modifier,
+    timesOuter: Modifier,
     payload: SyncPayload?,
     nowState: State<ZonedDateTime>,
     day: DaySchedule?,
@@ -1041,7 +1359,7 @@ private fun PortraitRotation(
     }
     Crossfade(targetState = showing, animationSpec = tween(900), label = "portraitPage") { p ->
         if (p < 0) {
-            TimesOnlyLayout(outer, true, payload, nowState, day, table, highlight, changes, clock24h, online, muted)
+            TimesOnlyLayout(timesOuter, true, payload, nowState, day, table, highlight, changes, clock24h, online, muted)
         } else {
             Column(outer, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(

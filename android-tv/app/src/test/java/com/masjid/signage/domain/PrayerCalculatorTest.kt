@@ -217,4 +217,21 @@ class PrayerCalculatorTest {
         val off = payload.copy(masjid = payload.masjid.copy(iqamahCountdownMinutes = 0))
         assertNull(PrayerCalculator.bigIqamahCountdown(off, at("2026-12-03", "13:26")))
     }
+
+    @Test
+    fun `countdown label is the text without its duration`() {
+        val c = PrayerCalculator.iqamahCountdown(payload, at("2026-12-03", "17:55"))!!
+        assertEquals("Isha Iqamah in", PrayerCalculator.countdownLabel(c))
+        assertEquals(c.text, PrayerCalculator.countdownLabel(c) + " " + PrayerCalculator.formatDuration(c.remaining))
+    }
+
+    @Test
+    fun `one Jumuah shift goes in the large table, several stay in the bar`() {
+        val friday = day("2026-12-04", friday = true)
+        val one = friday.copy(jumuah = listOf(JumuahShift("Jumu'ah", "13:15", "13:45")))
+        assertEquals("13:15", PrayerCalculator.jumuahInTable(one)?.khutbah)
+        assertNull(PrayerCalculator.jumuahInTable(friday))
+        assertNull(PrayerCalculator.jumuahInTable(day("2026-12-03")))
+        assertNull(PrayerCalculator.jumuahInTable(null))
+    }
 }

@@ -52,7 +52,11 @@
           {% for key, t in themes.items() %}<option value="{{ key }}" {{ 'selected' if theme_key == key }}>{{ t.label }}</option>{% endfor %}
         </select></div></div>
       <div class="form-text mb-2">Also on the Screens page. Needs TV app 1.6.0.</div>
-      <div class="form-text mb-3 text-success">With all three off, the prayer times fill the whole screen with the largest text.</div>
+      <div class="form-text mb-3 text-success">With flyers, QR codes and announcements all off, the prayer times fill the whole screen.</div>
+      <div class="form-check form-switch mb-1">
+        <input class="form-check-input" type="checkbox" role="switch" id="slt" name="large_times" value="1" {{ 'checked' if form.large_times }}>
+        <label class="form-check-label" for="slt">Portrait: extra-large prayer times</label></div>
+      <div class="form-text mb-2">Iqamah becomes the biggest time in each row, and the table leaves out AM/PM to make room. On Fridays the Jumu'ah time moves into the table. Landscape TVs do not change. Needs TV app 1.7.0.</div>
       <div class="row g-2 align-items-center mb-1">
         <div class="col-auto"><label class="form-label mb-0" for="tps">Portrait: show the prayer times page for</label></div>
         <div class="col-auto"><input class="form-control" style="width:6rem" type="number" min="10" max="600" id="tps" name="times_page_seconds" value="{{ form.times_page_seconds or 30 }}"></div>

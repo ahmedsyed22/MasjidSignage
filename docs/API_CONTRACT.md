@@ -123,7 +123,8 @@ error page while the web app reloads) is treated as a temporary failure. Keep th
     "show_flyers": true,
     "times_page_seconds": 30,
     "show_donations": true,
-    "show_announcements": true
+    "show_announcements": true,
+    "large_times": false
   },
 
   "audio": {
@@ -216,6 +217,9 @@ Rules the TV relies on:
   `screen.show_announcements` (default `true`): `false` hides the ticker entirely (the regular
   ticker message included), announcement slides and the announcement box. With both off the
   prayer table fills the screen. The server still sends the donation and flyer data.
+* `screen.large_times` (v1.7.0, default `false`): portrait only. `true` = extra-large prayer times: Iqamah is
+  the biggest time in each row, the table has no AM/PM, and on a Friday with exactly one Jumu'ah shift the Dhuhr
+  row becomes "Jumu'ah" with the khutbah time and the Jumu'ah bar is hidden. Older TV apps ignore it.
 * `masjid.iqamah_countdown_minutes` (default `5`, `0` = off) and `masjid.iqamah_countdown_message`
   (up to 120 chars, may be empty): in the last N minutes before each Iqamah the TV shows a large
   countdown with the message. TV apps older than 1.5.0 ignore all four fields.
@@ -293,6 +297,7 @@ CREATE TABLE screens (
   show_donations INTEGER NOT NULL DEFAULT 1, show_announcements INTEGER NOT NULL DEFAULT 1,   -- v1.5
   offline_alert_sent_at TEXT,                 -- set while an outage has been emailed; not in the payload
   display_theme TEXT NOT NULL DEFAULT '',     -- v1.6: '' = use the masjid theme
+  large_times INTEGER NOT NULL DEFAULT 0,     -- v1.7: extra-large portrait prayer times
   created_at TEXT NOT NULL
 );
 
