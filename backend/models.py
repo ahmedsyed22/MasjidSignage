@@ -125,6 +125,7 @@ CREATE TABLE IF NOT EXISTS screens (
   last_crash_report TEXT,
   crash_count INTEGER NOT NULL DEFAULT 0,
   display_theme TEXT NOT NULL DEFAULT '',
+  large_times INTEGER NOT NULL DEFAULT 0,
   created_at TEXT NOT NULL
 );
 
@@ -253,6 +254,7 @@ ADDED_COLUMNS = [
     ("screens", "crash_count", "INTEGER NOT NULL DEFAULT 0"),
     ("settings", "display_theme", "TEXT NOT NULL DEFAULT 'emerald'"),
     ("screens", "display_theme", "TEXT NOT NULL DEFAULT ''"),
+    ("screens", "large_times", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 
@@ -319,8 +321,8 @@ def create_screen(conn, name, location, screen_code, **opts):
         """INSERT INTO screens (name, location, screen_code, api_key, pairing_pin,
                enable_iqamah_takeover, takeover_duration_minutes, adhan_audio_mode,
                iqamah_audio_mode, volume_percent, orientation, show_flyers, times_page_seconds,
-               show_donations, show_announcements, created_at)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+               show_donations, show_announcements, large_times, created_at)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (
             name,
             location,
@@ -337,6 +339,7 @@ def create_screen(conn, name, location, screen_code, **opts):
             int(opts.get("times_page_seconds", 30)),
             int(opts.get("show_donations", 1)),
             int(opts.get("show_announcements", 1)),
+            int(opts.get("large_times", 0)),
             utcnow_iso(),
         ),
     )
