@@ -3,6 +3,7 @@ package com.masjid.signage.domain
 import com.masjid.signage.data.DaySchedule
 import com.masjid.signage.data.Flyer
 import com.masjid.signage.data.IqamahChange
+import com.masjid.signage.data.JumuahShift
 import com.masjid.signage.data.SyncPayload
 import java.time.Duration
 import java.time.LocalDate
@@ -217,6 +218,15 @@ object PrayerCalculator {
     }
 
     const val IFTAR_COUNTDOWN_MINUTES = 90L
+
+    /** "Isha Iqamah in", the countdown text without its duration (which the large layout shows on the right). */
+    fun countdownLabel(countdown: Countdown): String = countdown.text.removeSuffix(formatDuration(countdown.remaining)).trimEnd()
+
+    /**
+     * The shift shown inside the large table's Dhuhr row on Fridays. Null on other days, and with
+     * several shifts, which need the Jumu'ah bar to list them all.
+     */
+    fun jumuahInTable(day: DaySchedule?): JumuahShift? = if (day?.dhuhrReplacedByJumuah == true) day.jumuah.singleOrNull() else null
 
     /** "12m 30s" under an hour, "1h 05m" otherwise. */
     fun formatDuration(d: Duration): String {

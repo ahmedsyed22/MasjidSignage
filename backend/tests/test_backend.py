@@ -1254,3 +1254,50 @@ def test_migrate_adds_theme_columns(tmp_path):
     models.migrate(conn)
     assert "display_theme" in {r["name"] for r in conn.execute("PRAGMA table_info(screens)")}
     assert "display_theme" in {r["name"] for r in conn.execute("PRAGMA table_info(settings)")}
+
+
+def test_large_times_switch(client):
+    c, conn = client
+    token = login(c)
+    screen = models.get_screen_by_code(conn, "HALL-01")
+
+    def sync():
+        r = c.post("/api/v1/tv/HALL-01/sync", headers={"X-API-Key": screen["api_key"]}, json={})
+        return r.get_json()
+
+    # off by default, so a deploy changes nothing
+    before = sync()
+    assert before["screen"]["large_times"] is False
+    url = f"/admin/screens/{screen['id']}"
+    assert 'name="large_times"' in c.get(url).get_data(as_text=True)
+
+    form = {k: screen[k] for k in ("name", "location", "screen_code", "takeover_duration_minutes",
+                                   "adhan_audio_mode", "iqamah_audio_mode", "volume_percent", "times_page_seconds")}
+    form.update(csrf_token=token, show_flyers="1", orientation="portrait_cw", large_times="1")
+    assert c.post(url, data=form).status_code == 302
+    after = sync()
+    assert after["screen"]["large_times"] is True and after["config_hash"] != before["config_hash"]
+    assert "Extra-large times" in c.get("/admin").get_data(as_text=True)
+
+    # the note is only for portrait TVs, where the switch has an effect
+    form["orientation"] = "landscape"
+    c.post(url, data=form)
+    assert "Extra-large times" not in c.get("/admin").get_data(as_text=True)
+
+    del form["large_times"]
+    c.post(url, data=form)
+    assert sync()["screen"]["large_times"] is False
+
+    # a new screen keeps the choice too
+    new = dict(form, name="Lobby", screen_code="NEW-01", large_times="1")
+    assert c.post("/admin/screens/new", data=new).status_code == 302
+    assert models.get_screen_by_code(conn, "NEW-01")["large_times"] == 1
+
+
+def test_migrate_adds_large_times(tmp_path):
+    conn = models.get_connection(str(tmp_path / "old.db"))
+    conn.executescript("CREATE TABLE screens (id INTEGER PRIMARY KEY, name TEXT);"
+                       "INSERT INTO screens (name) VALUES ('Hall');"
+                       "CREATE TABLE settings (id INTEGER PRIMARY KEY, masjid_name TEXT);")
+    models.migrate(conn)
+    assert conn.execute("SELECT large_times FROM screens").fetchone()[0] == 0

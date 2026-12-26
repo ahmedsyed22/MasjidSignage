@@ -37,7 +37,8 @@
             <button class="btn btn-sm {{ 'btn-outline-success' if s.show_flyers else 'btn-warning' }}" title="Switch the flyer slideshow on or off for this TV">
               {{ 'Flyers on' if s.show_flyers else 'Times only' }}</button></form>
           {% if s.show_donations is not none and not s.show_donations %}<div class="text-muted">No QR codes</div>{% endif %}
-          {% if s.show_announcements is not none and not s.show_announcements %}<div class="text-muted">No ticker</div>{% endif %}</td>
+          {% if s.show_announcements is not none and not s.show_announcements %}<div class="text-muted">No ticker</div>{% endif %}
+          {% if s.large_times and s.orientation and s.orientation.startswith('portrait') %}<div class="text-muted">Extra-large times</div>{% endif %}</td>
         <td>{% set c = themes[s.theme].colors %}
           <form method="post" action="{{ url_for('screen_theme', screen_id=s.id) }}" class="m-0 d-flex align-items-center gap-2">
             <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">

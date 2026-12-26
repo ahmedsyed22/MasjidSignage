@@ -179,6 +179,7 @@ def build_sync_payload(conn, screen, base_url, days_ahead=14, now_utc=None):
             "times_page_seconds": screen["times_page_seconds"] if "times_page_seconds" in screen.keys() else 30,
             "show_donations": bool(screen["show_donations"]) if "show_donations" in screen.keys() else True,
             "show_announcements": bool(screen["show_announcements"]) if "show_announcements" in screen.keys() else True,
+            "large_times": bool(screen["large_times"]) if "large_times" in screen.keys() else False,
         },
         "audio": {
             "adhan_chime_url": static_url(base_url, "audio", settings["custom_adhan_chime"]),

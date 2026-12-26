@@ -370,6 +370,7 @@ def register_admin_routes(app):
             "times_page_seconds": parse_int(form.get("times_page_seconds"), 30, 10, 600),
             "show_donations": 1 if form.get("show_donations") else 0,
             "show_announcements": 1 if form.get("show_announcements") else 0,
+            "large_times": 1 if form.get("large_times") else 0,
         } | ({"display_theme": theme} if theme is not None else {})
 
     @app.route("/admin/screens/new", methods=["GET", "POST"])

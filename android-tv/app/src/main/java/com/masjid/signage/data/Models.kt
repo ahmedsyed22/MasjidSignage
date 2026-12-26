@@ -108,6 +108,8 @@ data class ScreenConfig(
     @SerialName("show_donations") val showDonations: Boolean = true,
     /** Off = no ticker (including the ticker message), no announcement slides or box. */
     @SerialName("show_announcements") val showAnnouncements: Boolean = true,
+    /** Portrait only: extra-large prayer times, Iqamah biggest, no AM/PM in the table (off for older servers). */
+    @SerialName("large_times") val largeTimes: Boolean = false,
 )
 
 @Serializable
